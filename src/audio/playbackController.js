@@ -2,6 +2,7 @@
 // document before play() settles, and the browser may later restore it.
 export function createPlaybackController({
   audio, tracks, fileSfxPlayer, startMusic, updateMusicPlayback, saveGame,
+  connectOutput = (context, master) => master.connect(context.destination),
   host = window, warn = console.warn,
 }) {
   const playing = new WeakMap();
@@ -67,7 +68,7 @@ export function createPlaybackController({
       applyAudioSettings();
       audio.musicGain.connect(audio.master);
       audio.sfxGain.connect(audio.master);
-      audio.master.connect(audio.ctx.destination);
+      connectOutput(audio.ctx, audio.master);
     }
     if (audio.ctx.state === "suspended") {
       audio.ctx.resume().then(() => {

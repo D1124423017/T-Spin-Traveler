@@ -46,6 +46,7 @@ import {
 } from "./src/audio/audioEvents.js";
 import { createFileSfxPlayer } from "./src/audio/audioManager.js";
 import { createPlaybackController } from "./src/audio/playbackController.js";
+import { connectPeakGuard } from "./src/audio/peakGuard.js";
 import { encounterAudioEvent } from "./src/audio/audioEvents.js";
 import { ENEMIES, MINI_BOSS_ENEMY_IDS } from "./src/data/enemies.js";
 import { translations } from "./src/data/i18n.js";
@@ -450,6 +451,7 @@ const fileSfxPlayer = createFileSfxPlayer({
 const { unlockAudio, applyAudioSettings, toggleMute, playMusicLoopElement, pauseMusicLoop } =
   createPlaybackController({
     audio, tracks: musicLoopAssets, fileSfxPlayer, startMusic, updateMusicPlayback, saveGame,
+    connectOutput: connectPeakGuard,
   });
 
 const AUDIO_SETTINGS_REVISION = 5;
