@@ -343,7 +343,7 @@ export function installInputController({
       return;
     }
     if (isActionKey("mute", key)) {
-      toggleMute();
+      if (!event.repeat) toggleMute();
       return;
     }
     if (state.mode !== "playing") return;

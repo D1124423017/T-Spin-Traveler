@@ -64,7 +64,7 @@ describe("audio unlocked before the media queue is released", () => {
     const { audio, fetchFile } = player("", "/game/launch.wav");
     audio.preloadEvent("launch");
     audio.preloadAll();
-    expect(fetchFile).toHaveBeenCalledExactlyOnceWith("/game/launch.wav");
+    expect(fetchFile).toHaveBeenCalledExactlyOnceWith("/game/launch.wav", { signal: expect.any(AbortSignal) });
     await vi.waitFor(() => expect(audio.getLoadedCount()).toBe(1));
     expect(audio.getFailedCount()).toBe(0);
   });
@@ -75,6 +75,6 @@ describe("audio unlocked before the media queue is released", () => {
     media.src = "/game/launch.wav";
     audio.preloadAll();
     await vi.waitFor(() => expect(audio.getLoadedCount()).toBe(1));
-    expect(fetchFile).toHaveBeenCalledExactlyOnceWith(media.src);
+    expect(fetchFile).toHaveBeenCalledExactlyOnceWith(media.src, { signal: expect.any(AbortSignal) });
   });
 });

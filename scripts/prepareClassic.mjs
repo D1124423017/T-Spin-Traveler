@@ -20,6 +20,40 @@ async function adapt(file, edits) {
   await writeFile(url, code);
 }
 
+// Keep the signed-off Classic snapshot and its original sound bank/mix.
+// Only the player and its page lifetime are shared with the current edition.
+async function adaptClassicAudio() {
+  const source = await readFile(new URL("game.js", folder), "utf8");
+  function functions(first, next) {
+    const start = source.indexOf("function " + first + "(");
+    const end = source.indexOf("function " + next + "(", start);
+    if (start < 0 || end <= start) throw new Error("Classic audio boundary missing: " + first);
+    return source.slice(start, end);
+  }
+  await adapt("game.js", [
+    ['import { createFileSfxPlayer } from "./src/audio/audioManager.js";', [
+      'import { createFileSfxPlayer } from "../../src/audio/audioManager.js";',
+      'import { createPlaybackController } from "../../src/audio/playbackController.js";',
+      'import { FILE_SFX_EVENTS, FILE_SFX_MIX } from "./src/audio/audioEvents.js";',
+    ].join("\n")],
+    ["  musicPlayBlockedWarned: new Set(),", ""],
+    ["  assets: oneShotAudioAssets,", "  assets: oneShotAudioAssets, eventMap: FILE_SFX_EVENTS, mix: FILE_SFX_MIX, mixCombatSfx: null,"],
+    ["const AUDIO_SETTINGS_REVISION =", [
+      "const { unlockAudio, applyAudioSettings, toggleMute, playMusicLoopElement, pauseMusicLoop } =",
+      "  createPlaybackController({ audio, tracks: musicLoopAssets, fileSfxPlayer, startMusic, updateMusicPlayback, saveGame });",
+      "const AUDIO_SETTINGS_REVISION =",
+    ].join("\n")],
+    [functions("unlockAudio", "startMusic"), ""],
+    [functions("toggleMute", "previewSfx"), ""],
+    [functions("playMusicLoopElement", "hasAudibleMusicLoop"), ""],
+    ["endedElement.pause();", "pauseMusicLoop(endedElement);"],
+    ["element.pause();", "pauseMusicLoop(element);"],
+  ]);
+  await adapt("src/input/inputController.js", [
+    ["      toggleMute();", "      if (!event.repeat) toggleMute();"],
+  ]);
+}
+
 export async function prepareClassic() {
   const sum = createHash("sha256").update(await readFile(archive)).digest("hex");
   if (sum !== expected) throw new Error("Classic archive checksum mismatch");
@@ -27,6 +61,7 @@ export async function prepareClassic() {
   execFileSync("tar", ["-xzf", fileURLToPath(archive), "-C", fileURLToPath(folder)]);
   const scoped = key => [JSON.stringify(key), JSON.stringify(CLASSIC_PREFIX + key)];
   await adapt("game.js", [scoped(PROFILE_KEYS[0])]);
+  await adaptClassicAudio();
   await adapt("src/debug/spriteSheetTest.js", [scoped(PROFILE_KEYS[0])]);
   await adapt("src/core/metaProgress.js", [
     ...PROFILE_KEYS.slice(1).map(scoped),

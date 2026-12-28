@@ -12,17 +12,21 @@ export function createFileSfxPlayer({
   getContext,
   getDestination,
   getRecord,
+  mixCombatSfx = createCombatSfxMix(),
   warn = console.warn,
 } = {}) {
   const buffers = new Map();
   const loading = new Map();
   const failed = new Set();
   const rotationState = new Map();
-  const mixCombatSfx = createCombatSfxMix();
+  const voices = new Set();
+  let downloads = new AbortController();
 
   const getAsset = (key) => assets?.[key] || null;
 
   async function loadBuffer(key) {
+    const { signal } = downloads;
+    if (signal.aborted) return null;
     const element = getAsset(key);
     const ctx = getContext?.();
     if (!element || !ctx || failed.has(key)) return null;
@@ -38,22 +42,27 @@ export function createFileSfxPlayer({
     // media element's deferred src is assigned. Never decode the HTML page.
     const url = element.src || record?.url;
     if (!url) return null;
-    const promise = fetch(url)
+    const promise = fetch(url, { signal })
       .then((response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return response.arrayBuffer();
       })
-      .then((arrayBuffer) => ctx.decodeAudioData(arrayBuffer))
+      .then((arrayBuffer) => signal.aborted ? null : ctx.decodeAudioData(arrayBuffer))
       .then((buffer) => {
+        if (signal.aborted) return null;
         buffers.set(key, buffer);
-        loading.delete(key);
         return buffer;
       })
       .catch((error) => {
-        loading.delete(key);
+        // Page teardown may reject as TypeError, even on a successful URL.
+        // Only the signal for this specific download can excuse a failure.
+        if (signal.aborted) return null;
         failed.add(key);
         warn(`[T-Spin Traveler] SFX file fallback to synth: ${key}`, error);
         return null;
+      })
+      .finally(() => {
+        if (loading.get(key) === promise) loading.delete(key);
       });
     loading.set(key, promise);
     return promise;
@@ -74,6 +83,7 @@ export function createFileSfxPlayer({
   }
 
   function play(name, { when = 0, volume = 1 } = {}) {
+    if (downloads.signal.aborted) return false;
     const ctx = getContext?.();
     const destination = getDestination?.();
     if (!ctx || !destination) return false;
@@ -84,7 +94,9 @@ export function createFileSfxPlayer({
       preloadEvent(name);
       return false;
     }
-    const cue = mixCombatSfx(name, when || ctx.currentTime, rotationState.get(name) - 1);
+    const at = when || ctx.currentTime;
+    const cue = mixCombatSfx ? mixCombatSfx(name, at, rotationState.get(name) - 1)
+      : { when: at, level: 1, rate: 1 };
     if (!cue) return true;
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
@@ -93,12 +105,32 @@ export function createFileSfxPlayer({
     gain.gain.value = (mix[name] ?? 1) * volume * cue.level;
     source.connect(gain);
     gain.connect(destination);
+    voices.add(source);
+    source.onended = () => voices.delete(source);
     source.start(cue.when);
     return true;
   }
 
+  function stopAll() {
+    for (const source of voices) source.stop();
+    voices.clear();
+  }
+
+  function suspend() {
+    downloads.abort();
+    loading.clear();
+    stopAll();
+  }
+
+  function resume() {
+    if (downloads.signal.aborted) downloads = new AbortController();
+  }
+
   return {
     play,
+    stopAll,
+    suspend,
+    resume,
     preloadAll,
     preloadEvent,
     getLoadedCount: () => buffers.size,

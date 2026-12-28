@@ -45,6 +45,7 @@ import {
   pickNextBgmAssetKey,
 } from "./src/audio/audioEvents.js";
 import { createFileSfxPlayer } from "./src/audio/audioManager.js";
+import { createPlaybackController } from "./src/audio/playbackController.js";
 import { encounterAudioEvent } from "./src/audio/audioEvents.js";
 import { ENEMIES, MINI_BOSS_ENEMY_IDS } from "./src/data/enemies.js";
 import { translations } from "./src/data/i18n.js";
@@ -436,7 +437,6 @@ const audio = {
   selectedMusicLoopKey: "",
   musicPlaylistStage: "",
   musicFallbackWarned: new Set(),
-  musicPlayBlockedWarned: new Set(),
   lastLoopSyncAt: 0,
 };
 
@@ -446,6 +446,11 @@ const fileSfxPlayer = createFileSfxPlayer({
   getDestination: () => audio.sfxGain,
   getRecord: getAudioAssetRecordForElement,
 });
+
+const { unlockAudio, applyAudioSettings, toggleMute, playMusicLoopElement, pauseMusicLoop } =
+  createPlaybackController({
+    audio, tracks: musicLoopAssets, fileSfxPlayer, startMusic, updateMusicPlayback, saveGame,
+  });
 
 const AUDIO_SETTINGS_REVISION = 5;
 const DEFAULT_AUDIO_SETTINGS = {
@@ -5172,39 +5177,6 @@ function purgeLegacyVineBlocks() {
   }
 }
 
-function unlockAudio() {
-  if (audio.ctx) {
-    if (audio.ctx.state === "suspended") {
-      audio.ctx.resume().then(updateMusicPlayback).catch(() => {});
-    }
-    startMusic();
-    fileSfxPlayer.preloadAll();
-    return;
-  }
-  const AudioContext = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContext) return;
-  audio.ctx = new AudioContext();
-  audio.master = audio.ctx.createGain();
-  audio.musicGain = audio.ctx.createGain();
-  audio.sfxGain = audio.ctx.createGain();
-  applyAudioSettings();
-  audio.musicGain.connect(audio.master);
-  audio.sfxGain.connect(audio.master);
-  audio.master.connect(audio.ctx.destination);
-  startMusic();
-  fileSfxPlayer.preloadAll();
-  if (audio.ctx.state === "suspended") {
-    audio.ctx.resume().then(updateMusicPlayback).catch(() => {});
-  }
-}
-
-function applyAudioSettings() {
-  if (!audio.master || !audio.musicGain || !audio.sfxGain) return;
-  audio.master.gain.value = audio.muted ? 0 : audio.masterVolume * audio.outputBoost;
-  audio.musicGain.gain.value = audio.musicVolume;
-  audio.sfxGain.gain.value = audio.sfxVolume;
-}
-
 function startMusic() {
   if (!audio.ctx) return;
   if (!audio.musicTimer) {
@@ -5287,7 +5259,7 @@ function handleMusicLoopEnded(key) {
   if (key !== audio.selectedMusicLoopKey) return;
   const endedElement = musicLoopAssets[key];
   if (endedElement) {
-    endedElement.pause();
+    pauseMusicLoop(endedElement);
     endedElement.volume = 0;
   }
   const stage = audio.musicPlaylistStage || getCurrentMusicStage();
@@ -5310,7 +5282,7 @@ function updateMusicPlayback() {
     if (!element) continue;
     if (!enabled) {
       element.volume = 0;
-      if (!element.paused) element.pause();
+      pauseMusicLoop(element);
       continue;
     }
     const isTarget = key === targetKey && isMusicLoopAvailable(key);
@@ -5319,7 +5291,7 @@ function updateMusicPlayback() {
     if (targetVolume > 0.01 && element.paused) {
       playMusicLoopElement(key, element);
     }
-    if (element.volume < 0.01 && targetVolume <= 0.01 && !element.paused) element.pause();
+    if (element.volume < 0.01 && targetVolume <= 0.01 && !element.paused) pauseMusicLoop(element);
   }
   audio.currentMusicLoopKey = enabled ? targetKey : "";
   const now = performance.now();
@@ -5329,24 +5301,6 @@ function updateMusicPlayback() {
     tone(92, 0.2, "sine", 0.08, audio.musicGain, t);
     filteredNoise(0.16, 0.035, "lowpass", 280, 0.8, audio.musicGain, t + 0.03);
   }
-}
-
-function playMusicLoopElement(key, element) {
-  if (element.ended || (Number.isFinite(element.duration) && element.currentTime >= element.duration - 0.05)) {
-    element.currentTime = 0;
-  }
-  const playPromise = element.play();
-  if (!playPromise || typeof playPromise.then !== "function") return;
-  playPromise
-    .then(() => {
-      audio.musicPlayBlockedWarned.delete(key);
-    })
-    .catch((error) => {
-      if (!audio.musicPlayBlockedWarned.has(key)) {
-        audio.musicPlayBlockedWarned.add(key);
-        console.warn(`[T-Spin Traveler] Music loop playback blocked: ${key}`, error);
-      }
-    });
 }
 
 function hasAudibleMusicLoop() {
@@ -5830,13 +5784,6 @@ function filteredNoise(duration, volume, filterType, frequency, q = 1, destinati
   filter.connect(gain);
   gain.connect(destination);
   source.start(startTime);
-}
-
-function toggleMute() {
-  unlockAudio();
-  audio.muted = !audio.muted;
-  applyAudioSettings();
-  saveGame();
 }
 
 function previewSfx() {
