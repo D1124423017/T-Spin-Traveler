@@ -3,6 +3,7 @@ import {
   FILE_SFX_MIX,
   pickFileSfxAssetKey,
 } from "./audioEvents.js";
+import { createCombatSfxMix } from "./combatSfxMix.js";
 
 export function createFileSfxPlayer({
   assets,
@@ -17,6 +18,7 @@ export function createFileSfxPlayer({
   const loading = new Map();
   const failed = new Set();
   const rotationState = new Map();
+  const mixCombatSfx = createCombatSfxMix();
 
   const getAsset = (key) => assets?.[key] || null;
 
@@ -32,7 +34,11 @@ export function createFileSfxPlayer({
     if (buffers.has(key)) return buffers.get(key);
     if (loading.has(key)) return loading.get(key);
 
-    const promise = fetch(element.src)
+    // A key press during the splash screen can unlock Web Audio before the
+    // media element's deferred src is assigned. Never decode the HTML page.
+    const url = element.src || record?.url;
+    if (!url) return null;
+    const promise = fetch(url)
       .then((response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return response.arrayBuffer();
@@ -78,13 +84,16 @@ export function createFileSfxPlayer({
       preloadEvent(name);
       return false;
     }
+    const cue = mixCombatSfx(name, when || ctx.currentTime, rotationState.get(name) - 1);
+    if (!cue) return true;
     const source = ctx.createBufferSource();
     const gain = ctx.createGain();
     source.buffer = buffer;
-    gain.gain.value = (mix[name] ?? 1) * volume;
+    if (cue.rate !== 1) source.playbackRate.value = cue.rate;
+    gain.gain.value = (mix[name] ?? 1) * volume * cue.level;
     source.connect(gain);
     gain.connect(destination);
-    source.start(when || ctx.currentTime);
+    source.start(cue.when);
     return true;
   }
 

@@ -17,7 +17,7 @@ export function getMenuActionText(key, {
 }) {
   if (language !== "en") return translate(key);
   if (key === "startGame") return "START";
-  if (key === "mainMenuStory") return "MAIN STAGE";
+  if (key === "mainMenuStory") return "STORY & DAILY";
   if (key === "settings") return "SETTINGS";
   if (key === "moveGuide") return "MOVE GUIDE";
   return translate(key).toUpperCase();
@@ -32,6 +32,7 @@ export function createMenuScreenRenderer({
   label,
   wrapText,
   drawMenuButton,
+  titleArt,
   drawMainMenuScene,
   drawMenuHeroShowcase,
   drawMenuHeroDialogueBubble,
@@ -130,6 +131,16 @@ export function createMenuScreenRenderer({
 
   function drawTitle(menuMotion) {
     const title = mainMenuLayout.title;
+    if (titleArt?.naturalWidth) {
+      ctx.save();
+      ctx.globalAlpha *= menuMotion.titleAlpha;
+      const ratio = Math.min(title.w / titleArt.naturalWidth, title.h / titleArt.naturalHeight);
+      const w = titleArt.naturalWidth * ratio;
+      const h = titleArt.naturalHeight * ratio;
+      ctx.drawImage(titleArt, title.x + (title.w - w) / 2, title.y + (title.h - h) / 2, w, h);
+      ctx.restore();
+      return;
+    }
     const titleParts = t("startTitle").split(" ");
     const titleA = titleParts[0] || t("startTitle");
     const titleB = titleParts.slice(1).join(" ") || "";

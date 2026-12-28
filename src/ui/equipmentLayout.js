@@ -1,10 +1,12 @@
 import {
   EQUIPMENT_FILTER_ORDER,
   EQUIPMENT_SLOT_ORDER,
+  EQUIPMENT_STYLES,
 } from "../data/equipment.js";
 
 export const EQUIPMENT_INVENTORY_LAYOUT = Object.freeze({
   title: Object.freeze({ x: 42, y: 28, w: 640, h: 58 }),
+  styleButton: Object.freeze({ x: 720, y: 28, w: 344, h: 42 }),
   backButton: Object.freeze({ x: 1084, y: 28, w: 156, h: 42 }),
   heroStage: Object.freeze({ x: 28, y: 88, w: 360, h: 578 }),
   heroVisual: Object.freeze({ x: 40, y: 104, w: 336, h: 420 }),
@@ -17,6 +19,17 @@ export const EQUIPMENT_INVENTORY_LAYOUT = Object.freeze({
   details: Object.freeze({ x: 948, y: 300, w: 292, h: 358 }),
   equipButton: Object.freeze({ x: 970, y: 604, w: 248, h: 44 }),
   controlsHint: Object.freeze({ x: 410, y: 684, w: 830, h: 18 }),
+});
+
+export const EQUIPMENT_STYLE_LAYOUT = Object.freeze({
+  backButton: Object.freeze({ x: 990, y: 28, w: 246, h: 42 }),
+  cards: Object.freeze(EQUIPMENT_STYLES.map((_, index) => Object.freeze({
+    x: 44 + index * 404,
+    y: 114,
+    w: 384,
+    h: 442,
+  }))),
+  applyButton: Object.freeze({ x: 866, y: 580, w: 370, h: 60 }),
 });
 
 export const EQUIPMENT_ROULETTE_LAYOUT = Object.freeze({

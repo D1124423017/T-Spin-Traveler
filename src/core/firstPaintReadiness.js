@@ -1,7 +1,8 @@
 export const MAIN_MENU_FIRST_PAINT_REQUIRED_IMAGE_IDS = Object.freeze([
   "main-menu-home-kingdom-background",
   "main-menu-rift-kingdom-background",
-  "main-menu-rune-arc-back",
+  "main-menu-wordmark",
+  "menu-noa-cliff",
   "main-menu-primary-frame",
   "main-menu-secondary-frame",
   "main-menu-dialogue-frame",

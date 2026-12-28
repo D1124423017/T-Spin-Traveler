@@ -7,6 +7,7 @@ export function createImageRenderer({
 }) {
   function drawImageContain(img, x, y, w, h) {
     if (!isImageReady(img)) {
+      if (getImageAssetRecord(img)?.status === "loading") return;
       drawImageFallbackBox(x, y, w, h, getMissingImageLabel(img, "IMAGE"));
       return;
     }
@@ -25,6 +26,7 @@ export function createImageRenderer({
 
   function drawImageCropContain(img, sx, sy, sw, sh, x, y, w, h) {
     if (!isImageReady(img) || sw <= 0 || sh <= 0) {
+      if (getImageAssetRecord(img)?.status === "loading") return;
       drawImageFallbackBox(x, y, w, h, getMissingImageLabel(img, "CROP"));
       return;
     }

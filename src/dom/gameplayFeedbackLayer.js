@@ -214,6 +214,9 @@ function showStatusFeedback(kind, options) {
 function createFeedbackNode(kind, position, profile = {}) {
   const layer = getDomOverlayLayer("feedback");
   if (!layer) return null;
+  for (const previous of activeNodes) {
+    if (previous.dataset.feedbackKind === kind) disposeNode(previous);
+  }
   const node = document.createElement("div");
   node.className = `tst-feedback-node tst-feedback-${kind}`;
   node.dataset.feedbackKind = kind;

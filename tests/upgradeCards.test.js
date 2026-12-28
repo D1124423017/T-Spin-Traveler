@@ -54,12 +54,21 @@ describe("upgrade card selection helpers", () => {
     expect(getUpgradeDetailToggleRect().y).toBeGreaterThanOrEqual(detail.y);
   });
 
-  it("keeps readable text zones while reserving the top of the card for baked alien rank art", () => {
+  it("keeps readable text zones and reserves a separate area for each illustrated upgrade", () => {
     const layout = getUpgradeCardContentLayout(getUpgradeCardRect(0));
     expect(layout.icon).toBeUndefined();
     expect(layout.emblem).toBeUndefined();
     expect(layout.portrait).toMatchObject({ w: expect.any(Number), h: expect.any(Number) });
-    expect(layout.portrait.y).toBeLessThan(layout.title.y);
+    for (const kind of ["default", "special"]) {
+      const card = getUpgradeCardRect(0);
+      const { badge, portrait, title, panels, trait } = getUpgradeCardContentLayout(card, kind);
+      expect(badge.y + badge.h).toBeLessThanOrEqual(portrait.y);
+      expect(portrait.y + portrait.h).toBeLessThanOrEqual(title.y - title.size);
+      expect(title.y + 6).toBeLessThan(panels.tags.y);
+      expect(panels.tags.y + panels.tags.h).toBeLessThanOrEqual(panels.desc.y);
+      expect(panels.desc.y + panels.desc.h).toBeLessThan(trait.y);
+      expect(trait.y + trait.h).toBeLessThan(card.y + card.h - 14);
+    }
     expect(layout.panels.title).toBeUndefined();
     expect(layout.panels.trait).toBeUndefined();
     expect(layout.panels.tags).toMatchObject({ x: expect.any(Number), y: expect.any(Number), w: expect.any(Number), h: 28 });

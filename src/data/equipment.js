@@ -8,7 +8,43 @@ export const EQUIPMENT_FILTER_ORDER = Object.freeze([
 export const EQUIPMENT_SCREEN_VIEWS = Object.freeze({
   inventory: "inventory",
   roulette: "roulette",
+  styles: "styles",
 });
+
+export const EQUIPMENT_STYLES = Object.freeze([
+  {
+    id: "star",
+    color: "#f8ce82",
+    slot: "weapon",
+    art: "four-column-riftblade",
+    values: Object.freeze({ damage: 9, bonus: 3, cap: 2, linkedCap: 3 }),
+    upgrades: ["tspin_amp", "spin_circuit"],
+    skillKeys: ["tspinBonus", "spinBonus"],
+  },
+  {
+    id: "tide",
+    color: "#75ecf7",
+    slot: "head",
+    art: "chain-rhythm-crown",
+    values: Object.freeze({ damage: 7, bonus: 4, guard: 2, delay: 1 }),
+    upgrades: ["combo_resonator", "tempo_engine"],
+    skillKeys: ["comboDamage"],
+  },
+  {
+    id: "ward",
+    color: "#d7afff",
+    slot: "cloak",
+    art: "fate-reversal-barrier-cloak",
+    values: Object.freeze({ guard: 5, bonus: 3, damage: 9, restore: 3 }),
+    upgrades: ["guard_lattice", "spin_vamp"],
+    skillKeys: ["guardGain"],
+  },
+].map(style => Object.freeze({ ...style, nameKey: `style.${style.id}.name` })));
+
+export function getEquipmentStyle(id) {
+  return EQUIPMENT_STYLES.find(style => style.id === id) || null;
+}
+
 export const EQUIPMENT_RARITY_ORDER = Object.freeze([
   "common",
   "rare",
@@ -382,6 +418,18 @@ function allocateSegments(weights, count) {
     if (assigned >= count) break;
     entry.floor += 1;
     assigned += 1;
+  }
+  // Keep a stop for every possible prize. At level 2 the 2% legendary
+  // weight would otherwise round down to zero and land on a common slot.
+  const represented = exact.filter(entry => weights[entry.rarity] > 0);
+  if (count >= represented.length) {
+    for (const missing of represented.filter(entry => entry.floor === 0)) {
+      const surplus = entry => entry.floor - weights[entry.rarity] * count / 100;
+      const donor = represented.filter(entry => entry.floor > 1)
+        .sort((a, b) => surplus(b) - surplus(a))[0];
+      donor.floor -= 1;
+      missing.floor = 1;
+    }
   }
   return Object.fromEntries(exact.map(({ rarity, floor }) => [rarity, floor]));
 }

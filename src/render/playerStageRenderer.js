@@ -19,9 +19,7 @@ export function createPlayerStageRenderer({
   drawStageGlow,
   drawPresentationSigil,
   drawCharacterShadow,
-  drawNoaAttackPose,
   drawHeroIdleBase,
-  drawHeroIdleEnergy,
   drawFallbackHeroAttackAnimation,
   drawPlayerRelicProgress,
   drawSpriteAnimationFrame,
@@ -31,7 +29,6 @@ export function createPlayerStageRenderer({
 } = {}) {
   function drawPlayer() {
     const hit = state.playerHit > 0;
-    const playerAttack = state.attacks.find((attack) => attack.type === "player");
     const panel = uiLayout.playerPanel;
     const stage = uiLayout.playerStage;
     const pad = uiLayout.panelPadding;
@@ -44,7 +41,7 @@ export function createPlayerStageRenderer({
       20,
       state.playerHp,
       state.playerMaxHp,
-      hit ? "#ff7782" : "#76d4ff",
+      hit ? "#ff7771" : "#5ecabd",
       t("hp"),
     );
     drawGuardMeter(left, panel.y + 122, innerW);
@@ -54,17 +51,16 @@ export function createPlayerStageRenderer({
     const playerScale = pose.scale * artTuning.playerScale;
     const centerX = stage.x + stage.w / 2 + pose.centerOffsetX;
     const anchorY = getBaselineAnchorY(pose.groundY, pose.localY, playerScale);
-    drawStageGlow(centerX, pose.groundY, pose.glowRadius, "#6de8ff");
-    drawPresentationSigil(centerX, pose.groundY + pose.sigilYOffset, pose.sigilRadius, "#6de8ff");
+    drawStageGlow(centerX, pose.groundY, pose.glowRadius, "#eabe79");
+    drawPresentationSigil(centerX, pose.groundY + pose.sigilYOffset, pose.sigilRadius, "#eabe79");
     ctx.translate(centerX, anchorY);
     ctx.scale(playerScale, playerScale);
-    drawCharacterShadow(0, pose.localY, pose.shadowW, "#6de8ff");
+    drawCharacterShadow(0, pose.localY, pose.shadowW, "#eabe79");
 
     ctx.save();
     const bob = hit ? 0 : Math.sin(now() * 0.0025) * 1.2;
     ctx.translate(0, bob);
     drawHeroSprite(hit);
-    if (playerAttack) drawNoaAttackPose(playerAttack);
     ctx.restore();
     ctx.restore();
     drawPlayerRelicProgress();
@@ -72,8 +68,8 @@ export function createPlayerStageRenderer({
 
   function drawHeroSprite(hit) {
     ctx.save();
-    ctx.shadowColor = "rgba(98, 221, 255, 0.45)";
-    ctx.shadowBlur = 24;
+    ctx.shadowColor = "rgba(5, 14, 24, 0.8)";
+    ctx.shadowBlur = 9;
 
     if (drawPlayerHitAnimationFrame()) {
       ctx.restore();
@@ -81,8 +77,8 @@ export function createPlayerStageRenderer({
     }
 
     if (hit) {
-      ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = 0.82;
+      ctx.shadowColor = "rgba(255,154,116,.94)";
+      ctx.shadowBlur = 14;
     }
 
     if (drawHeroAnimationFrame()) {
@@ -91,7 +87,6 @@ export function createPlayerStageRenderer({
     }
 
     drawHeroIdleBase();
-    drawHeroIdleEnergy();
     drawHeroLevelUpEffect();
     ctx.restore();
   }
@@ -133,11 +128,11 @@ export function createPlayerStageRenderer({
     if (isImageReady(config.image)) {
       const artTuning = getDebugArtTuning({ enabled: debugHudEnabled });
       const draw = alignDrawBoxToBaseline(
-        config.draw || { x: -132, y: -222, w: 264, h: 410 },
+        config.draw,
         characterBaselines.player.localY,
         {
           scale: characterBaselines.player.animationScale * artTuning.heroAttackScale,
-          bottomOffset: config.bottomOffset ?? characterBaselines.player.animationBottomOffset,
+          bottomOffset: config.bottomOffset,
         },
       );
       drawSpriteAnimationFrame(config, elapsed, draw.x, draw.y, draw.w, draw.h);
@@ -161,7 +156,7 @@ export function createPlayerStageRenderer({
     if (!isImageReady(heroLevelUpEffect.image)) return true;
     const draw = heroLevelUpEffect.draw;
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
+    ctx.globalCompositeOperation = "source-over";
     drawSpriteAnimationFrame(
       heroLevelUpEffect,
       elapsed,

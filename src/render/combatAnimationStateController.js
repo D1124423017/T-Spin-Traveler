@@ -1,3 +1,6 @@
+import { awakenedForm } from "../data/bossForms.js";
+import { currentIntent } from "../combat/bossEncounter.js";
+
 export function createCombatAnimationStateController({
   state,
   heroAnimations,
@@ -17,7 +20,6 @@ export function createCombatAnimationStateController({
   resolveEnemyAttackVfx,
   getAnimationDuration,
   getBossPhase,
-  format,
   translate,
   playSfx,
   spawnEnemyDeathParticles,
@@ -69,17 +71,18 @@ export function createCombatAnimationStateController({
   }
 
   function startEnemyAttackPresentation(enemy, bossPhase, enemyVfx) {
-    if (enemy.id === "king") startBossWindup(bossPhase, enemyVfx?.shake);
+    if (enemy.id === "king" || enemy.boss) startBossWindup(bossPhase, enemyVfx?.shake);
     if (enemy.attackSprite === false && !enemyVfx) state.enemyAnimation = null;
     else startEnemyAttackAnimation(enemy.id, enemyVfx?.bodyConfig);
     const duration = enemyVfx?.totalDurationMs
       || (enemy.attackSprite === false ? 860 : getEnemyAnimationDuration(enemy.id));
     state.attacks.push({
       type: "enemy",
+      startedAt: state.enemyAnimation?.startedAt ?? now(),
       attackKind: enemy.id,
       bossPhase,
-      x0: 994,
-      y0: 344,
+      x0: 1068,
+      y0: 453,
       x1: 266,
       y1: 330,
       life: duration,
@@ -103,10 +106,11 @@ export function createCombatAnimationStateController({
     playSfx(getPlayerAttackSfx(result));
     state.attacks.push({
       type: "player",
+      startedAt: state.heroAnimation.startedAt,
       x0: 244,
       y0: 358,
-      x1: 994,
-      y1: 346,
+      x1: 1068,
+      y1: 453,
       life: vfx.totalDurationMs,
       duration: vfx.totalDurationMs,
       damage: result.damage,
@@ -120,7 +124,7 @@ export function createCombatAnimationStateController({
   }
 
   function startBossWindup(phase = getBossPhase(), shake = 8 + phase * 2) {
-    if (state.enemyType?.id !== "king") return;
+    if (state.enemyType?.id !== "king" && !state.enemyType?.boss) return;
     state.bossWindup = {
       phase,
       life: bossWindupMs,
@@ -131,27 +135,26 @@ export function createCombatAnimationStateController({
   }
 
   function triggerBossPhaseSignal(phase) {
+    // Finish any projectile already in flight, but don't let the old body
+    // linger over the new portrait for the rest of its recovery frames.
+    if (phase === 3 && awakenedForm(state.enemyType?.id, phase) && !state.enemyAnimation?.config?.form) {
+      state.enemyAnimation = null;
+    }
     state.lastBossPhase = phase;
     state.bossPhaseBanner = {
       phase,
       life: bossPhaseBannerMs,
       duration: bossPhaseBannerMs,
     };
-    state.floaters.push({
-      x: boardX + cols * tileSize + 36,
-      y: boardY + 96,
-      text: format("bossPhaseShift", { phase }),
-      color: "#fff0a6",
-      life: bossPhaseBannerMs,
-    });
     startBossWindup(phase);
-    playSfx("enemyWarnStrong");
+    playSfx("phaseChange");
   }
 
   function startEnemyDeathTransition(enemy, revealNext) {
     if (!enemy) return;
+    const form = awakenedForm(enemy.id, state.bossEncounter?.phase);
     state.enemyDeathVfx = {
-      enemy,
+      enemy: form ? { ...enemy, battleArt: form } : enemy,
       revealNext,
       startedAt: now(),
       duration: enemyDeathDurationMs,
@@ -161,7 +164,8 @@ export function createCombatAnimationStateController({
   }
 
   function triggerHeavyAttackWarning() {
-    if (state.enemyCountdown > 1 || state.enemyAttackDamage < heavyAttackWarningDamage) return;
+    const power = currentIntent(state)?.damage ?? state.enemyAttackDamage;
+    if (state.enemyCountdown > 1 || power < heavyAttackWarningDamage) return;
     state.floaters.push({
       x: boardX + cols * tileSize + 214,
       y: boardY + 278,

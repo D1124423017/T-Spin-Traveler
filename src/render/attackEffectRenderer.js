@@ -3,6 +3,7 @@ import {
   hexToRgba,
   lerp,
 } from "./drawUtils.js";
+import { clipBattleEffects } from "./renderStyles.js";
 
 export function isHeroMeleeAttackStyle(style) {
   return [
@@ -34,6 +35,7 @@ export function getAttackRenderPosition(attack) {
 export function createAttackEffectRenderer({
   ctx,
   state,
+  uiLayout,
   isImageReady,
   roundedRect,
   drawSpriteAnimationFrame,
@@ -42,16 +44,31 @@ export function createAttackEffectRenderer({
   enemyAttackAnimations,
 }) {
   function drawAttackEffects() {
-    for (const attack of state.attacks) {
-      const position = getAttackRenderPosition(attack);
-      if (attack.type === "player") {
-        drawPlayerAttack(attack, position.x, position.y, position.progress);
-      } else if (attack.type === "enemy") {
-        drawEnemyAttack(attack, position.x, position.y, position.progress);
-      } else {
-        drawWaveSpawn(attack, position.progress);
+    if (!state.attacks.length) return;
+    ctx.save();
+    try {
+      clipBattleEffects(ctx, uiLayout);
+      for (const attack of state.attacks) {
+        const position = getAttackRenderPosition(attack);
+        if (attack.type === "player") {
+          drawPlayerAttack(attack, position.x, position.y, position.progress);
+        } else if (attack.type === "enemy") {
+          drawEnemyAttack(attack, position.x, position.y, position.progress);
+        } else {
+          drawWaveSpawn(attack, position.progress);
+        }
       }
+    } finally {
+      ctx.restore();
     }
+  }
+
+  function waveOpacity(x) {
+    const field = uiLayout?.boardFrame;
+    if (!field) return 1;
+    // Dim a passing projectile over the well, then recover before contact.
+    const outside = Math.max(field.x - x, x - field.x - field.w);
+    return 0.23 + 0.77 * clamp(outside / 125, 0, 1);
   }
 
   function drawWaveSpawn(attack, progress) {
@@ -74,7 +91,7 @@ export function createAttackEffectRenderer({
 
   function drawPlayerAttack(attack, x, y, progress) {
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
+    ctx.globalCompositeOperation = "source-over";
     const special = attack.special || (attack.spin ? "spin" : "clear");
     const melee = isHeroMeleeAttackStyle(attack.heroStyle);
     const glow =
@@ -142,15 +159,15 @@ export function createAttackEffectRenderer({
     const eased = 1 - Math.pow(1 - localProgress, 3);
     const arc = Math.sin(localProgress * Math.PI);
     const x = lerp(attack.x0 + 24, attack.x1 - 18, eased);
-    const y = lerp(attack.y0 - 10, attack.y1, eased) - arc * 44;
+    const y = lerp(attack.y0 - 10, attack.y1 + 5, eased) - arc * 22;
     const fade = localProgress > 0.88 ? clamp((1 - localProgress) / 0.12, 0, 1) : 1;
     const scale = projectile.scale * (1 + arc * 0.08);
     const w = 190 * scale * (special === "perfect" ? 1.2 : 1);
-    const h = 116 * scale * (special === "perfect" ? 1.12 : 1);
+    const h = Math.min(174, 104 * scale * (special === "perfect" ? 1.12 : 1));
     ctx.save();
-    ctx.globalAlpha *= projectile.alpha * fade;
+    ctx.globalAlpha *= projectile.alpha * fade * waveOpacity(x);
     ctx.shadowColor = glow;
-    ctx.shadowBlur = 22 + vfx.intensity * 10;
+    ctx.shadowBlur = 8 + vfx.intensity * 4;
     ctx.translate(x, y);
     if (projectile.spin) ctx.rotate(-0.18 + localProgress * 0.36);
     drawSpriteAnimationFrame(projectile, localElapsed, -w * 0.5, -h * 0.5, w, h);
@@ -173,11 +190,11 @@ export function createAttackEffectRenderer({
     const localProgress = clamp(localElapsed / impact.durationMs, 0, 1);
     const fade = localProgress > 0.86 ? clamp((1 - localProgress) / 0.14, 0, 1) : 1;
     const bloom = Math.sin(localProgress * Math.PI);
-    const size = 126 * impact.scale * (1 + bloom * 0.18);
+    const size = Math.min(226, 106 * impact.scale * (1 + bloom * 0.12));
     ctx.save();
-    ctx.globalAlpha *= fade;
+    ctx.globalAlpha *= fade * (0.84 - 0.17 * bloom);
     ctx.shadowColor = glow;
-    ctx.shadowBlur = 24 + vfx.intensity * 12;
+    ctx.shadowBlur = 9 + vfx.intensity * 4;
     drawSpriteAnimationFrame(
       impact,
       localElapsed,
@@ -256,7 +273,7 @@ export function createAttackEffectRenderer({
 
     const elapsed = attack.duration - attack.life;
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
+    ctx.globalCompositeOperation = "source-over";
     if (vfx.projectile) drawEnemyProjectileSprite(attack, vfx.projectile, elapsed);
     drawEnemyImpactSprite(attack, vfx.impact, elapsed);
     ctx.restore();
@@ -271,8 +288,9 @@ export function createAttackEffectRenderer({
     const y = lerp(attack.y0 - 8, attack.y1 - 4, eased) - Math.sin(progress * Math.PI) * 34;
     const size = 148 * (projectile.scale || 1);
     ctx.save();
+    ctx.globalAlpha *= waveOpacity(x);
     ctx.shadowColor = "#b98cff";
-    ctx.shadowBlur = 24 * (projectile.intensity || 1);
+    ctx.shadowBlur = 12 * (projectile.intensity || 1);
     drawSpriteAnimationFrame(projectile, localElapsed, x - size / 2, y - size / 2, size, size);
     ctx.restore();
   }
@@ -280,10 +298,11 @@ export function createAttackEffectRenderer({
   function drawEnemyImpactSprite(attack, impact, elapsed) {
     const localElapsed = elapsed - impact.startMs;
     if (localElapsed < 0 || localElapsed > impact.durationMs) return;
-    const size = 182 * (impact.scale || 1);
+    const size = Math.min(190, 154 * (impact.scale || 1));
     ctx.save();
+    ctx.globalAlpha *= 0.78;
     ctx.shadowColor = "#c7a7ff";
-    ctx.shadowBlur = 28 * (impact.intensity || 1);
+    ctx.shadowBlur = 12 * (impact.intensity || 1);
     drawSpriteAnimationFrame(
       impact,
       localElapsed,

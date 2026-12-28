@@ -102,7 +102,7 @@ describe("extracted game helpers", () => {
     expect(getSettingsSliderTrackWidth("tuning")).toBe(278);
   });
 
-  it("preserves Hold and Next layout values after extraction", () => {
+  it("keeps Hold and Next outside the carved playfield border", () => {
     expect(createSidePieceLayout({
       boardX: 476,
       boardY: 72,
@@ -112,21 +112,21 @@ describe("extracted game helpers", () => {
       hold: {
         x: 360,
         y: 76,
-        w: 106,
+        w: 94,
         h: 112,
-        previewW: 86,
+        previewW: 74,
         previewH: 74,
         cellSize: 18,
       },
       next: {
-        x: 778,
+        x: 788,
         y: 76,
         count: 5,
-        w: 96,
+        w: 86,
         slotH: 58,
         slotGap: 4,
         slotStep: 62,
-        previewW: 80,
+        previewW: 70,
         previewH: 58,
         cellSize: 15,
       },

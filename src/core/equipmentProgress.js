@@ -5,6 +5,7 @@ import {
   EQUIPMENT_WHEEL_LEVELS,
   getEquipmentById,
   getEquipmentByRarity,
+  getEquipmentStyle,
   getEquipmentWheelLevel,
 } from "../data/equipment.js";
 
@@ -34,6 +35,7 @@ export function normalizeEquipmentProgress(value = {}) {
     return [slot, item?.slot === slot && owned.has(id) ? id : null];
   }));
   return {
+    ...(getEquipmentStyle(value?.styleId) ? { styleId: value.styleId } : {}),
     wheelLevel: Math.max(
       1,
       Math.min(EQUIPMENT_WHEEL_LEVELS.length, Math.floor(Number(value?.wheelLevel) || 1)),

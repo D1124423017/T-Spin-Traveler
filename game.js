@@ -9,12 +9,16 @@ import {
   forestBg,
   getImageAssetRecord,
   heroIdleArt,
+  noaCliffArt,
+  titleArt,
+  voyageScenes,
+  tileArt,
+  battleFrames,
   isImageReady,
   loadingScreenRoyalRiftBg,
   mainMenuHomeKingdomBg,
   mainMenuDialogueFrame,
   mainMenuPrimaryFrame,
-  mainMenuRuneArcBack,
   mainMenuRiftKingdomBg,
   mainMenuSecondaryFrame,
   metaUpgradeIcons,
@@ -30,6 +34,9 @@ import {
   oneShotAudioAssets,
   riftEnergyIcon,
   slimeArt,
+  stageAtlantisSunkenCrystalTempleRiftBg,
+  stageEgyptPyramidObservatoryRiftBg,
+  stageMayaEclipseTempleRiftBg,
   storyComicUiAssets,
 } from "./src/data/assets.js";
 import {
@@ -38,6 +45,7 @@ import {
   pickNextBgmAssetKey,
 } from "./src/audio/audioEvents.js";
 import { createFileSfxPlayer } from "./src/audio/audioManager.js";
+import { encounterAudioEvent } from "./src/audio/audioEvents.js";
 import { ENEMIES, MINI_BOSS_ENEMY_IDS } from "./src/data/enemies.js";
 import { translations } from "./src/data/i18n.js";
 import {
@@ -136,9 +144,18 @@ import {
   getMetaBonuses,
   grantRiftEnergy,
   loadMetaProgress,
+  normalizeMetaProgress,
   saveMetaProgress,
   spendRiftEnergy,
 } from "./src/core/metaProgress.js";
+import { beginBoss, dealEnemyDamage, resolveEncounterStrike } from "./src/combat/bossEncounter.js";
+import { createEncounterEffects } from "./src/combat/encounterEffects.js";
+import { tryCounter } from "./src/combat/counter.js";
+import { encounterEnemy, isFinalEncounter, startExpedition } from "./src/core/expedition.js";
+import { EXPEDITION_MODES } from "./src/data/expeditions.js";
+import { createVoyageController } from "./src/core/voyageController.js";
+import { recordDailyLanding } from "./src/core/dailyReplay.js";
+import { createVoyageScreen } from "./src/ui/voyageScreen.js";
 import { createEquipmentController } from "./src/core/equipmentController.js";
 import { getEquipmentLoadoutStats } from "./src/core/equipmentStats.js";
 import {
@@ -175,7 +192,8 @@ import {
   pointInRect,
   smoothstep,
 } from "./src/render/drawUtils.js";
-import { drawBattleBackground } from "./src/render/backgroundRenderer.js";
+import { drawBattleBackground, prepareEncounterImages } from "./src/render/backgroundRenderer.js";
+import { createBattleArrival } from "./src/render/battleArrival.js";
 import {
   createAttackEffectRenderer,
   isHeroMeleeAttackStyle,
@@ -318,6 +336,8 @@ import {
 } from "./src/ui/mainMenuLayout.js";
 import { createGameModeOverlayRenderer } from "./src/ui/gameModeOverlays.js";
 import { createMoveGuideOverlayRenderer } from "./src/ui/moveGuideOverlay.js";
+import { createRiftTrials } from "./src/core/riftTrials.js";
+import { createTrialRenderer } from "./src/ui/trialScreen.js";
 import { createPauseOverlayRenderer } from "./src/ui/pauseOverlay.js";
 import { createResultOverlayRenderer } from "./src/ui/resultOverlayRenderer.js";
 import { createResultOverlayModel } from "./src/ui/resultOverlayModel.js";
@@ -347,6 +367,7 @@ import {
 } from "./src/input/controlSettingsConfig.js";
 import { createControlStateAdapter } from "./src/input/controlStateAdapter.js";
 import { installInputController } from "./src/input/inputController.js";
+import { createPieceHandling, enterBoard } from "./src/input/pieceHandling.js";
 import { createMetaScreenPointerRouter } from "./src/input/metaScreenPointerRouter.js";
 import { createReactGameplayHudController } from "./src/react/gameplayHudController.js";
 import { createReactMainMenuOverlayController } from "./src/react/mainMenuOverlayController.js";
@@ -354,8 +375,8 @@ import { createReactMainMenuOverlayController } from "./src/react/mainMenuOverla
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 
-const DISPLAY_FONT_STACK = "'TSpin Traveler Display', 'Noto Sans TC', system-ui, sans-serif";
-const UI_FONT_STACK = "'Trebuchet MS', 'Noto Sans TC', system-ui, sans-serif";
+const DISPLAY_FONT_STACK = "Georgia, Cambria, 'Noto Serif TC', 'Microsoft JhengHei', serif";
+const UI_FONT_STACK = "'Trebuchet MS', 'Microsoft JhengHei UI', 'Microsoft JhengHei', system-ui, sans-serif";
 const canvasFont = createCanvasFont({
   displayFontStack: DISPLAY_FONT_STACK,
   uiFontStack: UI_FONT_STACK,
@@ -373,8 +394,8 @@ const HERO_ANIMATIONS = PLAYER_ATTACK_HERO_ANIMATIONS;
 const HERO_LEVEL_UP_EFFECT = {
   id: "levelUp",
   image: noaLevelUpSheet,
-  columns: 4,
-  rows: 4,
+  columns: 3,
+  rows: 3,
   frames: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
   frameMs: 52,
   label: "NOA Level Up Rift",
@@ -404,6 +425,7 @@ const audio = {
   lastLowHpPulseAt: 0,
   lastEnemyWarningAt: 0,
   lastEnemyWarningKey: "",
+  bossCuePending: false,
   musicStage: "menu",
   musicLayers: { menu: 1, early: 0, mid: 0, late: 0, boss: 0, upgrade: 0, danger: 0 },
   lastBossStingerWave: 0,
@@ -667,13 +689,17 @@ const SFX_MIX = {
 };
 
 const SFX_COOLDOWNS = {
+  phaseChange: 155,
+  signal: 1740,
+  parry: 300,
+  shieldBreak: 95,
   move: 34,
   softDrop: 105,
   rotate: 58,
   rotateT: 82,
   spinReady: SPIN_READY_COOLDOWN_MS,
-  drop: 120,
-  lock: 90,
+  drop: 50,
+  lock: 50,
   hold: 95,
   holdUnavailable: 180,
   invalidMove: 160,
@@ -763,6 +789,10 @@ const SFX_DURATIONS = {
 };
 
 const SFX_PRIORITY = {
+  phaseChange: 5,
+  signal: 5,
+  parry: 4,
+  shieldBreak: 6,
   move: 1,
   softDrop: 1,
   rotate: 1,
@@ -796,6 +826,8 @@ const SFX_PRIORITY = {
 };
 
 const SFX_SYNTH_FALLBACK_ALIASES = {
+  phaseChange: "enemyWarnStrong",
+  shieldBreak: "shield",
   spinReady: "rotateT",
   holdUnavailable: "cancel",
   invalidMove: "lock",
@@ -851,6 +883,7 @@ const COLORS = {
 };
 
 const RUN_MODES = {
+  ...EXPEDITION_MODES,
   endless: {
     label: "Endless",
     targetWaves: Infinity,
@@ -876,6 +909,7 @@ const UI_LAYOUT = createHudLayout({
   cols: COLS,
   rows: ROWS,
   tile: TILE,
+  well: getUltimateWellRange(),
 });
 const MAIN_MENU_LAYOUT = createMainMenuLayout({
   width: W,
@@ -914,58 +948,48 @@ const CHARACTER_BASELINES = {
   },
 };
 
-const MENU_IDLE_SEQUENCE = [
-  { id: "idleA", duration: 2200 },
-  { id: "idleB", duration: 2700 },
-  { id: "idleA", duration: 1900 },
-  { id: "idleC", duration: 2500 },
-  { id: "idleA", duration: 2100 },
-  { id: "idleD", duration: 2800 },
-];
-
-const MENU_IDLE_TRANSITION_MS = 420;
 const MENU_SPECIAL_IDLE_INTERVAL_MS = 10000;
-const MENU_SPECIAL_IDLE_FADE_MS = 180;
+const MENU_SPECIAL_IDLE_FADE_MS = 100;
 
 const MENU_HERO_SPECIAL_ANIMATIONS = {
   cube: {
     id: "menu-idle-cube",
     image: menuIdleCubeSheet,
-    columns: 4,
-    rows: 4,
+    columns: 3,
+    rows: 3,
     frames: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
     frameMs: 122,
-    draw: { x: -158, y: -252, w: 316, h: 438 },
+    draw: { x: -155, y: -194, w: 310, h: 310 },
     noKeying: true,
   },
   meditate: {
     id: "menu-idle-meditate",
     image: menuIdleMeditateSheet,
-    columns: 4,
-    rows: 4,
+    columns: 3,
+    rows: 3,
     frames: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
     frameMs: 142,
-    draw: { x: -166, y: -252, w: 332, h: 438 },
+    draw: { x: -155, y: -194, w: 310, h: 310 },
     noKeying: true,
   },
   riftWayfinder: {
     id: "menu-idle-rift-wayfinder",
     image: menuIdleRiftWayfinderSheet,
-    columns: 4,
-    rows: 4,
+    columns: 3,
+    rows: 3,
     frames: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
     frameMs: 110,
-    draw: { x: -166, y: -382, w: 332, h: 498 },
+    draw: { x: -155, y: -194, w: 310, h: 310 },
     noKeying: true,
   },
   starMapListener: {
     id: "menu-idle-star-map-listener",
     image: menuIdleStarMapListenerSheet,
-    columns: 4,
-    rows: 4,
+    columns: 3,
+    rows: 3,
     frames: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
     frameMs: 125,
-    draw: { x: -166, y: -382, w: 332, h: 498 },
+    draw: { x: -155, y: -194, w: 310, h: 310 },
     noKeying: true,
   },
 };
@@ -1114,6 +1138,10 @@ const updateAssetLoading = createAssetLoadingController({
   isComplete: isAssetLoadingComplete,
   onCompleted: () => playSfx("loadingComplete"),
 });
+
+const {
+  pressHorizontal, releaseHorizontal, startHeldInput, updateHorizontalInput, updateSoftDrop,
+} = createPieceHandling({ state, move, playSfx, isBattleCountdownActive });
 
 const setGameMode = createGameModeSetter({
   state,
@@ -1386,6 +1414,7 @@ const {
   openEquipmentScreen,
   openEquipmentRoulette,
   returnToEquipmentInventory,
+  setEquipmentStyle,
   upgradeEquipmentRoulette,
 } = createEquipmentController({
   state,
@@ -1403,11 +1432,18 @@ const {
   playSfx,
 });
 
+const voyage = createVoyageController({
+  state, setGameMode, resetInputRepeat, startStoryScene, resetGame, advanceBattleWave,
+  grantGuard, loadMetaProgress, playSfx, toggleMute, ui: createVoyageScreen({ t, fmt, getControlKeys, playSfx, toggleMute }),
+});
+
 reactMainMenuOverlayController = createReactMainMenuOverlayController({
+  openVoyage: voyage.open,
   formatActionLabel: formatReactMainMenuActionLabel,
   getButtonFrames: () => ({
     primary: getImageAssetRecord(mainMenuPrimaryFrame)?.url,
     secondary: getImageAssetRecord(mainMenuSecondaryFrame)?.url,
+    logo: getImageAssetRecord(titleArt)?.url,
   }),
   loadMetaProgress,
   openEquipmentScreen,
@@ -1596,6 +1632,7 @@ const {
 } = createAttackEffectRenderer({
   ctx,
   state,
+  uiLayout: UI_LAYOUT,
   isImageReady,
   roundedRect,
   drawSpriteAnimationFrame,
@@ -1629,8 +1666,6 @@ const {
 
 const {
   drawFallbackHeroAttackAnimation,
-  drawHeroIdleEnergy,
-  drawNoaAttackPose,
 } = createHeroCombatFallbackRenderer({
   ctx,
   roundedRect,
@@ -1667,7 +1702,9 @@ const {
 const {
   drawBlock,
   drawBoard,
+  markLanding,
 } = createBattleBoardRenderer({
+  prefersReducedMotion,
   ctx,
   state,
   boardX: BOARD_X,
@@ -1677,6 +1714,7 @@ const {
   hiddenRows: HIDDEN,
   tileSize: TILE,
   colors: COLORS,
+  tiles: tileArt,
   ultimateWall: ULTIMATE_WALL,
   ultimateDurationMs: ULTIMATE_DURATION_MS,
   uiLayout: UI_LAYOUT,
@@ -1744,6 +1782,7 @@ const {
 } = createBattleParticleRenderer({
   ctx,
   state,
+  uiLayout: UI_LAYOUT,
 });
 
 const {
@@ -1840,6 +1879,7 @@ const {
 } = createCombatFeedbackRenderer({
   ctx,
   state,
+  boardX: BOARD_X,
   clamp,
   hexToRgba,
   canvasFont,
@@ -1854,10 +1894,8 @@ const {
   height: H,
   state,
   mainMenuBackground: mainMenuHomeKingdomBg,
-  mainMenuRuneArcBack,
   fallbackBackground: mainMenuRiftKingdomBg,
   isImageReady,
-  mainMenuLayout: MAIN_MENU_LAYOUT,
   prefersReducedMotion,
 });
 
@@ -1868,6 +1906,7 @@ const {
   ctx,
   state,
   mainMenuLayout: MAIN_MENU_LAYOUT,
+  titleArt,
   t,
   canvasFont,
   label,
@@ -1905,6 +1944,7 @@ const equipmentScreenRenderer = createEquipmentScreenRenderer({
   equipmentWheelPointerArt: equipmentRoulettePointer,
   noaCheatHandArt,
   noaPreviewArt: heroIdleArt,
+  backdrop: voyageScenes.merchants,
   noaIdleSheet: menuIdleRiftWayfinderSheet,
   noaIdleAnimations: Object.values(MENU_HERO_SPECIAL_ANIMATIONS).map((config) => ({
     id: config.id,
@@ -1948,6 +1988,14 @@ const {
   drawDimOverlay,
   drawCard,
   drawMenuButton,
+});
+
+const trials = createRiftTrials();
+const drawTrials = createTrialRenderer({
+  trials, state, ctx, t, fmt, roundedRect, wrapText, drawBlock, colors: COLORS,
+  getControlKeys, drawImageContain, drawImageCoverRaw, isImageReady, heroIdleArt, riftEnergyIcon,
+  backgrounds: [stageEgyptPyramidObservatoryRiftBg, stageAtlantisSunkenCrystalTempleRiftBg, stageMayaEclipseTempleRiftBg],
+  fallbackBackground: mainMenuHomeKingdomBg,
 });
 
 const resultOverlayRenderer = createResultOverlayRenderer({
@@ -2022,13 +2070,19 @@ const battleSceneRenderer = createBattleSceneRenderer({
   ctx,
   state,
   uiLayout: UI_LAYOUT,
+  frames: battleFrames,
+  baselines: CHARACTER_BASELINES,
   t,
   canvasFont,
   fitLabel,
   roundedRect,
-  drawCornerGlyph,
   drawTopQuestBar: battleHudRenderer.drawTopQuestBar,
   enemyName,
+});
+
+const { launchEnemyAttack, applyEnemyBoardEffect, getEnemyAttackGarbagePreview, chooseGarbageHole } = createEncounterEffects({
+  state, t, getGarbageDelayForWave,
+  boardRight: BOARD_X + COLS * TILE, boardTop: BOARD_Y, nextX: NEXT_PANEL_X, nextY: NEXT_PANEL_Y,
 });
 
 const enemyPanelRenderer = createEnemyPanelRenderer({
@@ -2070,9 +2124,7 @@ const {
   drawStageGlow,
   drawPresentationSigil,
   drawCharacterShadow,
-  drawNoaAttackPose,
   drawHeroIdleBase,
-  drawHeroIdleEnergy,
   drawFallbackHeroAttackAnimation,
   drawPlayerRelicProgress: drawPlayerRelicProgressFallback,
   drawSpriteAnimationFrame,
@@ -2145,12 +2197,17 @@ const drawModeOverlay = createModeOverlayRouter({
   drawEquipmentOverlay,
   drawMetaUpgradeOverlay,
   drawUpgradeOverlay,
-  drawMoveGuideOverlay,
+  drawMoveGuideOverlay: () => trials.trial.guide ? drawMoveGuideOverlay() : drawTrials(),
   drawPauseOverlay,
   drawAssetLoadingScreen,
   drawStartOverlay,
   drawStoryOverlay: drawStoryComicOverlay,
   drawFallbackModeOverlay,
+});
+
+const battleArrival = createBattleArrival({
+  ctx, state, width: W, height: H, drawImageCover: drawImageCoverRaw,
+  fallback: loadingScreenRoyalRiftBg, fitLabel, enemyName, t,
 });
 
 const {
@@ -2162,6 +2219,7 @@ const {
   state,
   drawBattleBackground,
   drawGameplayFrame,
+  drawArrival: battleArrival.draw,
   normalEnemyCyclesBeforeBoss: NORMAL_ENEMY_CYCLES_BEFORE_BOSS,
   getNormalEnemyCount: () => getStandardEnemyPool().length,
   drawImageCover: drawImageCoverRaw,
@@ -2429,7 +2487,7 @@ function shouldResetLegacySilentAudio(settings) {
 function refillQueue() {
   while (state.queue.length < 7) {
     if (state.bag.length === 0) {
-      state.bag = createSevenBag(Math.random);
+      state.bag = createSevenBag(state.expedition?.bagRandom || Math.random);
     }
     state.queue.push(state.bag.pop());
   }
@@ -2460,7 +2518,9 @@ function spawnPiece() {
   state.lastKickIndex = null;
   if (!canSpawnPiece(state.board, state.active, getBoardCollisionOptions())) {
     checkDefeatState("spawnPiece.spawnBlocked", { spawnPiece: state.active, spawnBlocked: true });
+    return;
   }
+  enterBoard(state, HIDDEN, ULTIMATE_WALL);
 }
 
 function triggerDefeat(messageKey, source = "triggerDefeat") {
@@ -2504,6 +2564,8 @@ function resetGame(runMode = state.runMode || "endless", challengeId = null) {
   state.settingsOpen = false;
   state.bindingAction = null;
   state.runMode = RUN_MODES[runMode] ? runMode : "endless";
+  state.expedition = startExpedition(state.runMode);
+  state.wardBreaks = 0;
   state.board = makeBoard();
   state.bag = [];
   state.queue = [];
@@ -2674,7 +2736,7 @@ function resetGame(runMode = state.runMode || "endless", challengeId = null) {
 }
 
 function applyMetaProgressToNewRun() {
-  state.metaProgress = loadMetaProgress();
+  state.metaProgress = state.expedition?.daily ? normalizeMetaProgress() : loadMetaProgress();
   const loadoutStats = getEquipmentLoadoutStats(state.metaProgress, {
     baseMaxHp: PLAYER_MAX_HP,
   });
@@ -2683,12 +2745,18 @@ function applyMetaProgressToNewRun() {
   state.guard = 0;
   grantGuard(
     loadoutStats.finalStats.guard
-      + getEquipmentBattleStartGuard(state.metaProgress.equipment),
+      + getEquipmentBattleStartGuard(state.metaProgress.equipment)
+      + (state.expedition?.daily?.rule.guard || 0),
   );
 }
 
 function startBattleCountdown() {
   state.countdownMs = BATTLE_COUNTDOWN_MS;
+  state.countdownCue = "";
+  if (battleArrival.begin(prepareEncounterImages(state))) cueInitialCountdown();
+}
+
+function cueInitialCountdown() {
   state.countdownCue = "3";
   playSfx("countdown");
 }
@@ -2854,6 +2922,7 @@ function touchingGround() {
 
 function hardDrop() {
   if (state.mode !== "playing" || !state.active) return;
+  const fromY = state.active.y;
   const wasRotate = state.lastMoveWasRotate;
   const rotationKind = state.lastRotationKind;
   const kickIndex = state.lastKickIndex;
@@ -2862,7 +2931,7 @@ function hardDrop() {
   state.lastRotationKind = rotationKind;
   state.lastKickIndex = kickIndex;
   playSfx("drop");
-  lockPiece(true);
+  lockPiece(true, fromY);
 }
 
 function holdPiece() {
@@ -2884,13 +2953,12 @@ function holdPiece() {
       triggerDefeat("messageHoldBlocked", "holdPiece.spawnBlocked");
       return;
     }
+    enterBoard(state, HIDDEN, ULTIMATE_WALL);
   }
   state.canHold = false;
   state.lastMoveWasRotate = false;
   state.lastRotationKind = null;
   state.lastKickIndex = null;
-  resetInputRepeat();
-  state.dropTimer = 0;
   playSfx("hold");
   advanceTutorialStep("hold");
 }
@@ -2901,7 +2969,7 @@ function resetInputRepeat() {
   state.input.arr = 0;
 }
 
-function lockPiece(fromHardDrop = false) {
+function lockPiece(fromHardDrop = false, fromY = null) {
   const piece = state.active;
   if (!piece) return;
   const spinType = detectSpin(piece);
@@ -2920,7 +2988,9 @@ function lockPiece(fromHardDrop = false) {
   }
 
   if (!fromHardDrop) playSfx("lock");
+  recordDailyLanding(state, piece, spinType);
   const cleared = clearLines();
+  markLanding(piece, fromY, cleared);
   recordRunClearStats(cleared, spinType);
   state.placed += 1;
   state.queueHex = Math.max(0, state.queueHex - 1);
@@ -2930,7 +3000,9 @@ function lockPiece(fromHardDrop = false) {
   state.active = null;
   applyBattle(cleared, piece.type, spinType);
   if (state.mode !== "playing") return;
-  if (state.mode === "playing") spawnPiece();
+  // Garbage-rise safety may have already spawned the next piece during battle.
+  // Never consume the next preview twice for a single placement.
+  if (!state.active) spawnPiece();
 }
 
 function detectSpin(piece) {
@@ -2989,12 +3061,9 @@ function isBoardEmpty() {
 function damageEnemyFromUpgrade(amount, floaterKey, color, x = 920, y = 430) {
   const damage = Math.max(0, Math.floor(amount));
   if (damage <= 0 || state.enemyHp <= 0) return 0;
-  const beforeEnemyHp = state.enemyHp;
-  state.enemyHpDisplay = Math.max(state.enemyHpDisplay || beforeEnemyHp, beforeEnemyHp);
-  state.enemyHpTrail = Math.max(state.enemyHpTrail || beforeEnemyHp, beforeEnemyHp);
-  state.enemyHp = Math.max(0, state.enemyHp - damage);
+  const applied = dealEnemyDamage(state, damage, triggerBossPhaseSignal);
   state.stats.damage += damage;
-  showEnemyDamageFeedback(damage);
+  showEnemyDamageFeedback(state.bossEncounter ? applied : damage);
   state.floaters.push({
     x,
     y,
@@ -3082,7 +3151,9 @@ function schedulePendingHit(hit) {
 function processPendingHits() {
   if (state.mode !== "playing") return;
   const now = performance.now();
-  for (const hit of state.pendingHits) {
+  const pending = state.pendingHits;
+  for (const hit of pending) {
+    if (state.mode !== "playing" || pending !== state.pendingHits) break;
     if (hit.triggered || now < hit.hitAt) continue;
     hit.triggered = true;
     if (hit.type === "player") applyPlayerHit(hit);
@@ -3103,7 +3174,6 @@ function recordDamageBreakdown(breakdown) {
 function applyPlayerHit(hit) {
   if (state.mode === "defeat" || state.mode === "victory") return;
   const { damage, context } = hit;
-  playSfx(hit.sfx);
   reinforceHitAudioLayer(hit);
   if (hit.weaknessHit) playSfx("weakness");
   if (hit.b2bHit) playSfx("b2b");
@@ -3130,12 +3200,9 @@ function applyPlayerHit(hit) {
   if (context.spinType === "all-mini") state.stats.allSpins += 1;
   recordDamageBreakdown(hit.breakdown);
 
-  const beforeEnemyHp = state.enemyHp;
-  state.enemyHpDisplay = Math.max(state.enemyHpDisplay || beforeEnemyHp, beforeEnemyHp);
-  state.enemyHpTrail = Math.max(state.enemyHpTrail || beforeEnemyHp, beforeEnemyHp);
-  state.enemyHp = Math.max(0, state.enemyHp - damage);
-  checkBossPhaseTransition(beforeEnemyHp, state.enemyHp);
-  showPlayerDamageFeedback(hit);
+  const applied = dealEnemyDamage(state, damage, triggerBossPhaseSignal);
+  if (state.bossEncounter && hit.floaters.length) hit.floaters[0].text = "-" + applied;
+  showPlayerDamageFeedback(state.bossEncounter ? { ...hit, damage: applied } : hit);
   if (context.perfect) state.hitStopMs = Math.max(state.hitStopMs, PERFECT_HIT_STOP_MS);
   state.shake = Math.max(state.shake, hit.shake);
   state.floaters.push(...hit.floaters);
@@ -3151,7 +3218,6 @@ function applyPlayerHit(hit) {
 function reinforceHitAudioLayer(hit) {
   if (!audio.ctx || audio.muted) return;
   const strongHit = hit.context?.perfect || hit.damage >= 80 || hit.weaknessHit || hit.b2bHit || hit.context?.spinType;
-  const comboHeat = Math.max(0, hit.context?.combo || 0);
   if (hit.context?.perfect) {
     playSfx("hitArcane");
     return;
@@ -3162,15 +3228,11 @@ function reinforceHitAudioLayer(hit) {
   } else {
     playSfx("hitLight");
   }
-  if (comboHeat >= 3) {
-    const t = audio.ctx.currentTime;
-    const pitch = Math.min(1.8, 1 + comboHeat * 0.045);
-    tone(520 * pitch, 0.045, "triangle", 0.055, audio.sfxGain, t + 0.015);
-  }
 }
 
 function finishPlayerTurnAfterHit(context) {
   if (state.mode !== "playing") return;
+  if (tryCounter(state, context, getEnemyCountdownForWave(), { t, playSfx })) return;
   state.enemyCountdown -= 1;
   if (state.enemyCountdown === 1) triggerEnemyWarningCue();
   if (state.enemyCountdown <= 0) resolveEnemyAttack();
@@ -3187,10 +3249,10 @@ function triggerEnemyWarningCue() {
   if (now - audio.lastEnemyWarningAt < ENEMY_WARNING_COOLDOWN_MS) return;
   audio.lastEnemyWarningKey = key;
   audio.lastEnemyWarningAt = now;
-  if (state.enemyType?.id === "king") startBossWindup(getBossPhase());
+  if (isBossEnemy(state.enemyType)) startBossWindup(getBossPhase());
   triggerHeavyAttackWarning();
   if (!audio.ctx || audio.muted || audio.sfxVolume <= 0 || audio.masterVolume <= 0) return;
-  playSfx(state.enemyType?.id === "king" || state.miniBoss ? "enemyWarnStrong" : "enemyWarn");
+  playSfx(isBossEnemy(state.enemyType) || state.miniBoss ? "enemyWarnStrong" : "enemyWarn");
 }
 
 function updateAudioCues(now = performance.now()) {
@@ -3268,7 +3330,7 @@ function applyEnemyHit(hit) {
   }
   state.pendingGarbage += garbageAdded;
   if (garbageAdded > 0) state.garbageGrace = getGarbageDelayForWave();
-  applyEnemyBoardEffect(enemy);
+  applyEnemyBoardEffect(enemy, hit.intent);
   state.playerHit = HERO_HIT_DURATION_MS;
   state.shake = Math.max(state.shake, 9 + garbageAdded * 2);
   if (blocked > 0) playSfx(state.guard <= 0 && finalDamage > 0 ? "shieldBreak" : "shield");
@@ -3294,12 +3356,9 @@ function applyEnemyHit(hit) {
   if (blocked > 0 && state.upgrades.guardReflect > 0 && state.enemyHp > 0) {
     const reflectDamage = Math.floor(blocked * state.upgrades.guardReflect);
     if (reflectDamage > 0) {
-      const beforeEnemyHp = state.enemyHp;
-      state.enemyHpDisplay = Math.max(state.enemyHpDisplay || beforeEnemyHp, beforeEnemyHp);
-      state.enemyHpTrail = Math.max(state.enemyHpTrail || beforeEnemyHp, beforeEnemyHp);
-      state.enemyHp = Math.max(0, state.enemyHp - reflectDamage);
+      const applied = dealEnemyDamage(state, reflectDamage, triggerBossPhaseSignal);
       state.stats.damage += reflectDamage;
-      showEnemyDamageFeedback(reflectDamage, { intensity: 1.05 });
+      showEnemyDamageFeedback(state.bossEncounter ? applied : reflectDamage, { intensity: 1.05 });
       state.floaters.push({
         x: 920,
         y: 430,
@@ -3317,8 +3376,9 @@ function applyEnemyHit(hit) {
   if (!enemyDefeatedByReflect && blocked > 0 && getTraitStage("Defense") >= 3 && state.enemyHp > 0 && state.mode === "playing") {
     const traitReflectDamage = Math.floor(blocked * 0.5) + getDefenseTraitBonus(getTraitSnapshot()).reflectDamage;
     if (traitReflectDamage > 0) {
+      const wave = state.wave;
       damageEnemyFromUpgrade(traitReflectDamage, "floaterGuardReflect", "#9df7da", 920, 444);
-      enemyDefeatedByReflect = state.mode !== "playing" || state.enemyHp <= 0;
+      enemyDefeatedByReflect = wave !== state.wave || state.mode !== "playing" || state.enemyHp <= 0;
     }
   }
   if (!enemyDefeatedByReflect && blocked > 0 && finalDamage === 0 && state.upgrades.aegisStarMirror > 0 && state.enemyHp > 0 && state.mode === "playing") {
@@ -3801,7 +3861,7 @@ function calculateDamage(context, snapshot) {
       life: 1150,
     });
   }
-  if (lines > 0 && state.enemyType.id === "king" && state.upgrades.riftOverdrive > 0 && (lines >= 4 || spinType || state.lastPerfectClear)) {
+  if (lines > 0 && isBossEnemy(state.enemyType) && state.upgrades.riftOverdrive > 0 && (lines >= 4 || spinType || state.lastPerfectClear)) {
     state.riftOverdriveCharge = Math.min(3, state.riftOverdriveCharge + 1);
     if (state.riftOverdriveCharge >= 3) {
       state.riftOverdriveCharge = 0;
@@ -3839,9 +3899,14 @@ function calculateDamage(context, snapshot) {
       perfect: state.lastPerfectClear,
       ultimateActive: state.ultimateActive,
       wave: state.wave,
+      upgrades: state.upgrades,
     },
   });
   state.equipmentCombat = equipmentAttack.combatState;
+  if (equipmentAttack.styleTrigger) {
+    const { nameKey, color } = equipmentAttack.styleTrigger;
+    state.floaters.push({ x: 84, y: 330, text: t(nameKey), color, life: 1000 });
+  }
   damage += equipmentAttack.damageBonus;
   addDamagePart(parts, sources, "damageEquipment", equipmentAttack.damageBonus, "upgrade");
   if (equipmentAttack.enemyDelay > 0) {
@@ -4027,7 +4092,7 @@ function calculateDamage(context, snapshot) {
       });
     }
   }
-  if (state.lastPerfectClear && state.enemyType.id === "king" && state.upgrades.perfectBossDelay > 0 && damage < state.enemyHp) {
+  if (state.lastPerfectClear && isBossEnemy(state.enemyType) && state.upgrades.perfectBossDelay > 0 && damage < state.enemyHp) {
     state.enemyCountdown += state.upgrades.perfectBossDelay;
     state.floaters.push({
       x: BOARD_X + COLS * TILE + 34,
@@ -4126,6 +4191,7 @@ function calculateDamage(context, snapshot) {
     });
     playSfx("cancel");
   }
+  damage = resolveEncounterStrike(state, context, damage, multipliers, sources, { t, playSfx });
   gainGuardFromClear(lines, spinType, equipmentAttack.guardBonus);
 
   addUpgradeProgress(effectiveLines);
@@ -4237,6 +4303,10 @@ function applyDamageResult(result) {
 }
 
 function playDamageFeedback(result) {
+  // Give the clear its own beat. The impact sound stays with the damage frame.
+  playSfx(state.lastPerfectClear ? "perfect" : result.spinType ? "tspin" :
+    result.lines >= 4 ? "bigClear" : result.lines === 3 ? "tripleClear" :
+      result.lines === 2 ? "doubleClear" : "clear");
   startPlayerAttackPresentation(result);
   schedulePendingHit({
     type: "player",
@@ -4249,7 +4319,6 @@ function playDamageFeedback(result) {
     weaknessHit: result.weaknessBonus.multiplier > 1,
     b2bHit: result.b2bHit,
     comboBurst: result.comboBurst,
-    sfx: state.lastPerfectClear ? "perfect" : result.spinType ? "tspin" : result.lines >= 4 ? "bigClear" : result.lines === 3 ? "tripleClear" : result.lines === 2 ? "doubleClear" : "clear",
     shake: state.lastPerfectClear ? 12 : Math.max(4 + result.lines * 1.8 + Math.min(4, state.combo * 0.7), result.spinType || result.lines >= 4 ? 8 : 0),
     burst: result.spinType || result.lines >= 4 || state.lastPerfectClear ? {
       x: 994,
@@ -4294,7 +4363,7 @@ function gainGuardFromClear(lines, spinType, equipmentGuardBonus = 0) {
 
 function getGravityMsForWave() {
   const steps = Math.floor((state.wave - 1) / BALANCE.gravityStepWaves);
-  const bossPressure = state.enemyType.id === "king" ? getBossPhase() * 12 : 0;
+  const bossPressure = isBossEnemy(state.enemyType) ? getBossPhase() * 12 : 0;
   return Math.max(BALANCE.minGravityMs, state.tuning.gravity - steps * BALANCE.gravityStepMs - bossPressure);
 }
 
@@ -4351,6 +4420,7 @@ function endUltimateMode() {
   state.ultimateTimerMax = ULTIMATE_DURATION_MS;
   state.board = state.ultimateSavedBoard ? cloneMatrix(state.ultimateSavedBoard) : makeBoard();
   state.ultimateSavedBoard = null;
+  if (state.expedition?.daily && state.active) state.queue.unshift(state.active.type);
   state.active = null;
   state.lineFlash = [];
   state.lockTimer = null;
@@ -4562,125 +4632,25 @@ function completeChallenge(config) {
 }
 
 function resolveEnemyAttack() {
-  const enemy = state.enemyType;
-  const bossPhase = enemy.id === "king" ? getBossPhase() : 1;
-  const enemyVfx = resolveEnemyAttackVfx(enemy.id, bossPhase);
-  const garbageAdded = getEnemyAttackGarbage(enemy);
-  const damageTaken = Math.max(1, state.enemyAttackDamage - state.upgrades.defense);
-  state.enemyCountdown = getEnemyCountdownForWave();
-  if (enemy.id === "king" && getBossPhase() >= 3) state.enemyCountdown = Math.max(4, state.enemyCountdown - 1);
-  if (enemy.id === "king" && getBossPhase() >= 4) state.enemyCountdown = Math.max(3, state.enemyCountdown - 1);
-  startEnemyAttackPresentation(enemy, bossPhase, enemyVfx);
-  schedulePendingHit({
-    type: "enemy",
-    delay: getEnemyHitDelay(),
-    enemy,
-    damageTaken,
-    garbageAdded,
-  });
-}
-
-function getEnemyAttackGarbage(enemy) {
-  let garbageAdded = enemy.garbage;
-  if (enemy.id === "mushroom" && Math.random() < 0.28) garbageAdded += 1;
-  if (enemy.id === "king" && state.wave % 3 === 0) garbageAdded += 1;
-  if (enemy.id === "king" && getBossPhase() >= 2) garbageAdded += 1;
-  if (enemy.id === "king" && getBossPhase() >= 3) garbageAdded += 1;
-  if (enemy.id === "king" && getBossPhase() >= 4) garbageAdded += 1;
-  return garbageAdded;
-}
-
-function getEnemyAttackGarbagePreview(enemy) {
-  let garbage = enemy.garbage;
-  if (enemy.id === "mushroom") garbage += 1;
-  if (enemy.id === "king" && state.wave % 3 === 0) garbage += 1;
-  if (enemy.id === "king" && getBossPhase() >= 2) garbage += 1;
-  if (enemy.id === "king" && getBossPhase() >= 3) garbage += 1;
-  if (enemy.id === "king" && getBossPhase() >= 4) garbage += 1;
-  return garbage;
-}
-
-function applyEnemyBoardEffect(enemy) {
-  if (enemy.id === "vine") {
-    state.floaters.push({
-      x: BOARD_X + COLS * TILE + 34,
-      y: BOARD_Y + 132,
-      text: t("floaterRootPressure"),
-      color: "#9de06c",
-      life: 900,
-    });
-    return;
-  }
-  if (enemy.id === "mushroom") {
-    scrambleNextQueue();
-    return;
-  }
-  if (enemy.id === "mist") {
-    state.mistGarbage = Math.max(state.mistGarbage, 4);
-    state.floaters.push({ x: 512, y: 606, text: t("floaterMistHolesDrift"), color: "#d2ceff", life: 1100 });
-    return;
-  }
-  if (enemy.id === "king") {
-    const phase = getBossPhase();
-    if (phase >= 2) {
-      state.pendingGarbage += 1;
-      state.garbageGrace = Math.max(state.garbageGrace, getGarbageDelayForWave());
-      state.floaters.push({
-        x: BOARD_X + COLS * TILE + 34,
-        y: BOARD_Y + 132,
-        text: t("floaterBossPressure"),
-        color: "#ffb95f",
-        life: 950,
-      });
-    }
-    if (phase >= 3) {
-      scrambleNextQueue(4);
-      state.mistGarbage = Math.max(state.mistGarbage, 3);
-    }
-  }
-}
-
-function scrambleNextQueue(turns = 3) {
-  const windowSize = Math.min(5, state.queue.length);
-  const front = state.queue.slice(0, windowSize);
-  for (let i = front.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [front[i], front[j]] = [front[j], front[i]];
-  }
-  state.queue.splice(0, windowSize, ...front);
-  state.queueHex = Math.max(state.queueHex, turns);
-  state.floaters.push({ x: NEXT_PANEL_X - 4, y: NEXT_PANEL_Y + 42, text: t("floaterQueueHex"), color: "#77e8ff", life: 1050 });
-}
-
-function getBossPhaseByHp(hp, maxHp) {
-  const hpRatio = maxHp ? hp / maxHp : 1;
-  if (hpRatio <= 0.2) return 4;
-  if (hpRatio <= 0.4) return 3;
-  if (hpRatio <= 0.7) return 2;
-  return 1;
+  const attack = launchEnemyAttack(getEnemyCountdownForWave());
+  const bossPhase = attack.intent?.phase || 1;
+  const enemyVfx = resolveEnemyAttackVfx(attack.enemy.id, bossPhase);
+  startEnemyAttackPresentation(attack.enemy, bossPhase, enemyVfx);
+  schedulePendingHit({ type: "enemy", delay: getEnemyHitDelay(), ...attack });
 }
 
 function getBossPhase() {
-  if (state.enemyType.id !== "king") return 1;
-  return getBossPhaseByHp(state.enemyHp, state.enemyMaxHp);
-}
-
-function checkBossPhaseTransition(beforeHp, afterHp) {
-  if (state.enemyType.id !== "king" || afterHp <= 0) return;
-  const beforePhase = getBossPhaseByHp(beforeHp, state.enemyMaxHp);
-  const afterPhase = getBossPhaseByHp(afterHp, state.enemyMaxHp);
-  if (afterPhase > beforePhase && afterPhase > state.lastBossPhase) triggerBossPhaseSignal(afterPhase);
+  return state.bossEncounter?.phase || 1;
 }
 
 function startNextWave() {
-  const clearedBoss = state.enemyType.id === "king";
-  const clearedMiniBoss = state.miniBoss;
-  const nextDefeated = state.defeated + 1;
-  const revealNext = nextDefeated < RUN_MODES[state.runMode].targetWaves;
+  const clearedBoss = isBossEnemy(state.enemyType);
+  const revealNext = !isFinalEncounter(state, RUN_MODES[state.runMode].targetWaves);
+  state.pendingHits = [];
   startEnemyDeathTransition(state.enemyType, revealNext);
   recordRunEnemyDefeat(clearedBoss);
   state.defeated += 1;
-  if (state.defeated >= RUN_MODES[state.runMode].targetWaves) {
+  if (!revealNext) {
     setGameMode("victory");
     setMessage("messageVictory");
     state.shake = 10;
@@ -4688,6 +4658,20 @@ function startNextWave() {
     playSfx("victory");
     return;
   }
+  const beforeHeal = state.playerHp;
+  const waveHeal = BALANCE.waveHeal + state.upgrades.waveHeal + getTraitBonus("Survival", [4, 8, 14]) + getSurvivalTraitBonus(getTraitSnapshot()).waveHeal;
+  state.playerHp = Math.min(state.playerMaxHp, state.playerHp + waveHeal);
+  const healed = state.playerHp - beforeHeal;
+  if (voyage.stopAfterVictory()) return;
+  if (healed > 0) state.floaters.push({
+    x: 88, y: 226, text: fmt("floaterWaveHeal", { amount: healed }), color: "#76d4ff", life: 1100,
+  });
+  advanceBattleWave();
+}
+
+function advanceBattleWave() {
+  const clearedBoss = isBossEnemy(state.enemyType);
+  const clearedMiniBoss = state.miniBoss;
   state.wave += 1;
   state.equipmentCombat = startEquipmentCombatWave(state.equipmentCombat, state.wave);
   configureEnemyForWave();
@@ -4701,34 +4685,24 @@ function startNextWave() {
   state.upgradeChoices = [];
   state.upgradeSelectedIndex = 0;
   setGameMode("playing");
-  const beforeHeal = state.playerHp;
-  const waveHeal = BALANCE.waveHeal + state.upgrades.waveHeal + getTraitBonus("Survival", [4, 8, 14]) + getSurvivalTraitBonus(getTraitSnapshot()).waveHeal;
-  state.playerHp = Math.min(state.playerMaxHp, state.playerHp + waveHeal);
-  const healed = state.playerHp - beforeHeal;
   state.floaters.push({
     x: 910,
-    y: 262,
+    y: 410,
     text: clearedBoss ? fmt("floaterRelicWave", { wave: state.wave }) : clearedMiniBoss ? t("floaterMiniBossClear") : fmt("floaterWave", { wave: state.wave }),
     color: clearedBoss ? "#fff0a6" : clearedMiniBoss ? "#d7c2ff" : "#98f07e",
     life: 1300,
   });
-  state.floaters.push({
-    x: 88,
-    y: 226,
-    text: fmt("floaterWaveHeal", { amount: healed }),
-    color: "#76d4ff",
-    life: 1100,
-  });
   state.attacks.push({
     type: "wave",
-    x0: 994,
-    y0: 380,
-    x1: 994,
-    y1: 380,
+    x0: 1075,
+    y0: 483,
+    x1: 1075,
+    y1: 483,
     life: 820,
     duration: 820,
   });
   triggerUpgradeIfReady(clearedBoss, clearedMiniBoss);
+  if (state.mode === "playing" && !state.active) spawnPiece();
   playSfx(clearedBoss ? "bossDefeated" : "waveVictory");
 }
 
@@ -4778,7 +4752,7 @@ function isUpgradeAvailableForDraft(upgrade) {
 }
 
 function addUpgradeProgress(effectiveLines) {
-  if (isAscensionRunInProgress()) return;
+  if (isAscensionRunInProgress() || state.expedition?.daily) return;
   if (effectiveLines <= 0) return;
   const wasReady = state.upgradeReady;
   state.upgradeMeter += effectiveLines;
@@ -4797,7 +4771,7 @@ function addUpgradeProgress(effectiveLines) {
 }
 
 function triggerUpgradeIfReady(forceRelic = false, forceRare = false, reason = "wave") {
-  if (state.runMode === "ascension") return false;
+  if (state.runMode === "ascension" || state.expedition?.daily) return false;
   if (state.mode !== "playing") return false;
   const ready = state.upgradeMeter >= state.nextUpgradeAt;
   if (!ready && !forceRelic && !forceRare) return false;
@@ -4992,6 +4966,10 @@ function finishRun(outcome) {
   state.stats.peakWave = Math.max(state.stats.peakWave, state.wave);
   state.stats.perfectClears = state.perfectClears;
   state.stats.rating = getRunRating(outcome);
+  if (state.expedition?.daily) {
+    voyage.finish(outcome);
+    return;
+  }
   state.save.bestWave = Math.max(state.save.bestWave || 0, state.stats.peakWave);
   state.save.bestCombo = Math.max(state.save.bestCombo || 0, state.stats.maxCombo);
   state.save.bestB2B = Math.max(state.save.bestB2B || 0, state.stats.b2bCount);
@@ -5003,6 +4981,7 @@ function finishRun(outcome) {
     window.setTimeout(() => playSfx("riftEnergyComplete"), outcome === "victory" ? 760 : 920);
   }
   saveGame();
+  voyage.finish(outcome);
 }
 
 function getRunRating(outcome) {
@@ -5034,19 +5013,24 @@ function getEnemyForWave(wave) {
 }
 
 function configureEnemyForWave() {
-  const enemy = getEnemyForWave(state.wave);
+  const enemy = encounterEnemy(state.expedition, state.wave) || getEnemyForWave(state.wave);
   const cycleLength = Math.max(1, getStandardEnemyPool().length * NORMAL_ENEMY_CYCLES_BEFORE_BOSS + 1);
-  const tier = Math.floor((state.wave - 1) / cycleLength);
+  const tier = state.expedition ? 0 : Math.floor((state.wave - 1) / cycleLength);
   state.miniBoss = MINI_BOSS_ENEMY_IDS.includes(enemy.id);
   state.enemyType = enemy;
+  state.bossEncounter = beginBoss(enemy, state.expedition?.clearedSecret);
+  // The existing music system already cues every tenth wave. Other boss
+  // entrances use only the SFX bus on the first playable frame.
+  audio.bossCuePending = Boolean(state.bossEncounter) && getMusicStageByWave(state.wave) !== "boss";
   const bossMultiplier = enemy.id === "king" ? BALANCE.bossMultiplier : state.miniBoss ? BALANCE.miniBossMultiplier : 1;
-  state.enemyMaxHp = Math.floor((enemy.hp + tier * enemy.hpScale + Math.floor((state.wave - 1) * BALANCE.enemyWaveHp)) * bossMultiplier);
+  const fixedStats = state.expedition?.daily || (state.expedition && state.expedition.region !== "egypt");
+  state.enemyMaxHp = fixedStats ? enemy.hp : Math.floor((enemy.hp + tier * enemy.hpScale + Math.floor((state.wave - 1) * BALANCE.enemyWaveHp)) * bossMultiplier);
   state.enemyHp = state.enemyMaxHp;
   state.enemyHpDisplay = state.enemyHp;
   state.enemyHpTrail = state.enemyHp;
   state.enemyHitIntensity = 0;
-  state.lastBossPhase = enemy.id === "king" ? 1 : 0;
-  if (enemy.id !== "king") state.riftOverdriveCharge = 0;
+  state.lastBossPhase = isBossEnemy(enemy) ? 1 : 0;
+  if (!isBossEnemy(enemy)) state.riftOverdriveCharge = 0;
   state.bossPhaseBanner = null;
   state.bossWindup = null;
   state.enemyAttackDamage = enemy.damage + Math.floor((state.wave - 1) / BALANCE.enemyDamageEveryWaves) * BALANCE.enemyDamageStep + (state.miniBoss ? BALANCE.miniBossDamageBonus : 0);
@@ -5072,63 +5056,6 @@ function addGarbageLines(count) {
   checkDefeatState("addGarbageLines.spawnBlocked");
 }
 
-function chooseGarbageHole(holeMin, holeMax) {
-  const previous = Number.isInteger(state.lastGarbageHole) && state.lastGarbageHole >= holeMin && state.lastGarbageHole <= holeMax
-    ? state.lastGarbageHole
-    : null;
-
-  if (state.mistGarbage > 0 && previous !== null) {
-    state.mistGarbage -= 1;
-    state.garbageHoleRun = 0;
-    const roll = Math.random();
-    if (roll < 0.66) {
-      const direction = Math.random() < 0.5 ? -1 : 1;
-      const drifted = clamp(previous + direction, holeMin, holeMax);
-      return drifted === previous ? randomGarbageHole(holeMin, holeMax, previous) : drifted;
-    }
-    if (roll < 0.82) return previous;
-    return randomGarbageHole(holeMin, holeMax, previous);
-  }
-
-  if (previous === null) {
-    state.garbageHoleRun = randomCleanGarbageRun();
-    return randomGarbageHole(holeMin, holeMax);
-  }
-
-  if (state.garbageHoleRun > 0) {
-    state.garbageHoleRun -= 1;
-    return previous;
-  }
-
-  const next = Math.random() < 0.78
-    ? nearbyGarbageHole(previous, holeMin, holeMax)
-    : randomGarbageHole(holeMin, holeMax, previous);
-  state.garbageHoleRun = randomCleanGarbageRun();
-  return next;
-}
-
-function randomCleanGarbageRun() {
-  const roll = Math.random();
-  if (roll < 0.14) return 0;
-  if (roll < 0.56) return 1;
-  if (roll < 0.86) return 2;
-  return 3;
-}
-
-function nearbyGarbageHole(previous, holeMin, holeMax) {
-  const direction = Math.random() < 0.5 ? -1 : 1;
-  const shifted = clamp(previous + direction, holeMin, holeMax);
-  return shifted === previous ? randomGarbageHole(holeMin, holeMax, previous) : shifted;
-}
-
-function randomGarbageHole(holeMin, holeMax, avoid = null) {
-  const width = holeMax - holeMin + 1;
-  if (width <= 1) return holeMin;
-  let hole = holeMin + Math.floor(Math.random() * width);
-  if (avoid === null || hole !== avoid) return hole;
-  hole = holeMin + ((hole - holeMin + 1 + Math.floor(Math.random() * (width - 1))) % width);
-  return hole;
-}
 
 function update(time) {
   const elapsedMs = Math.max(0, time - (state.lastTime || time));
@@ -5148,6 +5075,10 @@ function update(time) {
           updateBattleCountdown(dt);
         } else {
           if (!updateAscensionChallengeTimer(elapsedMs)) {
+            if (audio.bossCuePending) {
+              audio.bossCuePending = false;
+              playSfx("bossEnter");
+            }
             if (state.firstWaveHintMs > 0) state.firstWaveHintMs = Math.max(0, state.firstWaveHintMs - dt);
             if (state.hitStopMs > 0) {
               state.hitStopMs = Math.max(0, state.hitStopMs - dt);
@@ -5198,6 +5129,10 @@ function isBattleCountdownActive() {
 }
 
 function updateBattleCountdown(dt) {
+  if (!state.countdownCue) {
+    if (!battleArrival.advance()) return;
+    cueInitialCountdown();
+  }
   const before = getCountdownCue();
   state.countdownMs = Math.max(0, state.countdownMs - dt);
   const after = getCountdownCue();
@@ -5209,7 +5144,7 @@ function updateBattleCountdown(dt) {
     state.countdownCue = "";
     state.dropTimer = 0;
     state.firstWaveHintMs = FIRST_WAVE_HINT_MS;
-    resetInputRepeat();
+    startHeldInput();
     if (state.ascensionRun?.status === "waiting") {
       state.ascensionRun = startAscensionChallengeRun(state.ascensionRun);
     }
@@ -5234,71 +5169,6 @@ function purgeLegacyVineBlocks() {
       color: "#9df7da",
       life: 700,
     });
-  }
-}
-
-function updateHorizontalInput(dt) {
-  const dir = state.input.horizontalDir;
-  if (dir === 0) {
-    state.input.das = 0;
-    state.input.arr = 0;
-    return;
-  }
-
-  state.input.das += dt;
-  if (state.input.das < state.tuning.das) return;
-
-  if (state.tuning.arr === 0) {
-    while (move(dir, 0)) {}
-    state.input.das = 0;
-    return;
-  }
-
-  state.input.arr += dt;
-  while (state.input.arr >= state.tuning.arr) {
-    state.input.arr -= state.tuning.arr;
-    if (!move(dir, 0)) {
-      state.input.arr = 0;
-      break;
-    }
-  }
-}
-
-function updateSoftDrop(dt) {
-  state.input.softDropTimer += dt;
-  while (state.input.softDropTimer >= state.tuning.softDrop) {
-    state.input.softDropTimer -= state.tuning.softDrop;
-    if (!move(0, 1)) {
-      state.input.softDropTimer = 0;
-      break;
-    }
-    playSfx("softDrop");
-  }
-}
-
-function pressHorizontal(dir) {
-  if (dir < 0) state.input.left = true;
-  else state.input.right = true;
-
-  if (state.input.horizontalDir !== dir) {
-    state.input.horizontalDir = dir;
-    state.input.das = 0;
-    state.input.arr = 0;
-    if (move(dir, 0)) playSfx("move");
-    else playSfx("invalidMove");
-  }
-}
-
-function releaseHorizontal(dir) {
-  if (dir < 0) state.input.left = false;
-  else state.input.right = false;
-
-  const fallback = state.input.right ? 1 : state.input.left ? -1 : 0;
-  if (state.input.horizontalDir !== fallback) {
-    state.input.horizontalDir = fallback;
-    state.input.das = 0;
-    state.input.arr = 0;
-    if (fallback !== 0) move(fallback, 0);
   }
 }
 
@@ -5746,9 +5616,10 @@ function mysticBell(freq, volume, startTime = audio.ctx.currentTime) {
 
 function playSfx(name) {
   if (!audio.ctx || audio.muted) return;
+  if (name === "bossEnter" && !state.bossEncounter) return;
   if (!shouldPlaySfx(name)) return;
   const t = audio.ctx.currentTime;
-  if (fileSfxPlayer.play(name, { when: t })) return;
+  if (fileSfxPlayer.play(encounterAudioEvent(name, state.bossEncounter, state.enemyType?.id), { when: t })) return;
   const synthName = SFX_SYNTH_FALLBACK_ALIASES[name] || name;
   const out = beginSfxBus(synthName);
   audio.currentSfxBus = out;
@@ -5978,19 +5849,23 @@ function drawHeroIdleBase(context = "battle") {
   if (context === "menu") {
     const now = performance.now();
     if (getMenuHeroIdlePlayback(now).active && drawMenuHeroIdleSprite(now)) return;
+    if (isImageReady(noaCliffArt)) {
+      drawImageContain(noaCliffArt, -148, -180, 296, 296);
+      return;
+    }
     if (isImageReady(heroIdleArt)) {
-      drawImageContain(heroIdleArt, -170, -328, 340, 510);
+      drawImageContain(heroIdleArt, -148, -180, 296, 296);
       return;
     }
     return;
   }
   if (isImageReady(noaBattleIdleArt)) {
-    drawImageContain(noaBattleIdleArt, -150, -280, 300, 450);
+    drawImageContain(noaBattleIdleArt, -150, -180, 300, 300);
     return;
   } else if (isImageReady(heroIdleArt)) {
-    drawImageContain(heroIdleArt, -150, -280, 300, 450);
+    drawImageContain(heroIdleArt, -150, -180, 300, 300);
   } else if (isImageReady(HERO_ANIMATIONS.slash.image)) {
-    drawSpriteSheetFrame(HERO_ANIMATIONS.slash, 0, -132, -222, 264, 410);
+    drawSpriteSheetFrame(HERO_ANIMATIONS.slash, 0, -157, -187, 314, 314);
   } else {
     drawNoaFallback(false);
   }
@@ -6003,10 +5878,10 @@ function isMenuHeroInteractive() {
 function getMenuHeroHitRect() {
   const hero = MAIN_MENU_LAYOUT.hero;
   return {
-    x: hero.x - 150 * hero.scale,
-    y: hero.y - 328 * hero.scale,
-    w: 330 * hero.scale,
-    h: 452 * hero.scale,
+    x: hero.x - 128 * hero.scale,
+    y: hero.y - 188 * hero.scale,
+    w: 256 * hero.scale,
+    h: 306 * hero.scale,
   };
 }
 
@@ -6103,34 +5978,6 @@ function getMenuHeroInteractionMotion(now = performance.now()) {
   };
 }
 
-function drawMenuHeroInteractionGlow(motion, now) {
-  if (motion.aura <= 0.02) return;
-  const baseline = CHARACTER_BASELINES.menu.localY;
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = 0.18 + motion.aura * 0.36;
-  ctx.strokeStyle = motion.aura > 0.75 ? "#fff0a6" : "#7ef7ff";
-  ctx.shadowColor = ctx.strokeStyle;
-  ctx.shadowBlur = 16 + motion.aura * 18;
-  ctx.lineWidth = 1.6 + motion.aura * 1.4;
-  ctx.beginPath();
-  ctx.ellipse(0, baseline, 92 + motion.aura * 18, 20 + motion.aura * 5, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  for (let i = 0; i < 7; i += 1) {
-    const angle = now * 0.002 + i * 0.92;
-    const r = 76 + (i % 3) * 14 + motion.aura * 8;
-    const x = Math.cos(angle) * r;
-    const y = 8 + Math.sin(angle * 1.35) * 70;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle + Math.PI / 4);
-    ctx.fillStyle = i % 2 ? "#d7c2ff" : "#7ef7ff";
-    ctx.fillRect(-3, -3, 6, 6);
-    ctx.restore();
-  }
-  ctx.restore();
-}
-
 function getMenuHeroIdleConfig(kind = "cube") {
   return MENU_HERO_SPECIAL_ANIMATIONS[kind] || MENU_HERO_SPECIAL_ANIMATIONS.cube;
 }
@@ -6179,35 +6026,18 @@ function drawMenuHeroDialogueBubble() {
 
 function drawMenuHeroShowcase() {
   const now = performance.now();
-  const pose = getMenuIdlePose(now);
-  const motion = getMenuIdleMotion(pose, now);
   const interaction = getMenuHeroInteractionMotion(now);
   const specialIdle = getMenuHeroIdlePlayback(now).active ? null : getMenuSpecialIdle(now);
   const hero = MAIN_MENU_LAYOUT.hero;
-  const anchorX = hero.x;
-  const anchorY = hero.y;
-  drawMenuIdleParticles(anchorX, anchorY, pose, motion, now);
   ctx.save();
-  ctx.translate(anchorX + motion.x + interaction.x, anchorY + motion.y + interaction.y);
-  ctx.rotate(motion.rotate + interaction.rotate);
-  ctx.scale(hero.scale * motion.scaleX * interaction.scale, hero.scale * motion.scaleY * interaction.scale);
-  drawCharacterShadow(0, CHARACTER_BASELINES.menu.localY, CHARACTER_BASELINES.menu.shadowW + motion.shadow + interaction.shadow, "#6de8ff");
-  drawMenuHeroInteractionGlow(interaction, now);
-  if (motion.afterimage > 0.02) {
-    ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.globalAlpha = motion.afterimage;
-    ctx.translate(-motion.x * 0.55 - 3, 2);
-    ctx.scale(1.01, 1);
-    drawHeroIdleBase("menu");
-    ctx.restore();
-  }
+  ctx.translate(hero.x + interaction.x, hero.y + interaction.y);
+  ctx.rotate(interaction.rotate);
+  ctx.scale(-hero.scale * interaction.scale, hero.scale * interaction.scale);
+  drawCharacterShadow(0, CHARACTER_BASELINES.menu.localY, 80 + interaction.shadow, "#ffc775");
+  ctx.shadowColor = interaction.aura > 0.1 ? "#f9bf59" : "#102035";
+  ctx.shadowBlur = 4 + 10 * interaction.aura;
   if (specialIdle) drawMenuSpecialIdleFrame(specialIdle);
   else drawHeroIdleBase("menu");
-  drawMenuCloakSway(motion, now);
-  drawMenuWeaponPulse(motion, now);
-  drawMenuEyeGlow(motion, now);
-  drawMenuIdleAura(motion, now);
   ctx.restore();
 }
 
@@ -6215,7 +6045,8 @@ function getMenuSpecialIdle(now = performance.now()) {
   const animationKeys = Object.keys(MENU_HERO_SPECIAL_ANIMATIONS);
   if (!animationKeys.length) return null;
   const cycle = MENU_SPECIAL_IDLE_INTERVAL_MS * animationKeys.length;
-  const elapsed = (now - state.menuSpecialIdleStartedAt) % cycle;
+  if (prefersReducedMotion() || now < state.menuSpecialIdleStartedAt + 6000) return null;
+  const elapsed = (now - state.menuSpecialIdleStartedAt - 6000) % cycle;
   const slot = Math.floor(elapsed / MENU_SPECIAL_IDLE_INTERVAL_MS);
   const local = elapsed - slot * MENU_SPECIAL_IDLE_INTERVAL_MS;
   const key = animationKeys[slot % animationKeys.length];
@@ -6243,180 +6074,6 @@ function drawMenuSpecialIdleFrame(specialIdle) {
   ctx.globalAlpha *= alpha;
   const alignedDraw = alignDrawBoxToBaseline(draw, CHARACTER_BASELINES.menu.localY);
   drawSpriteSheetFrame(config, frame, alignedDraw.x, alignedDraw.y, alignedDraw.w, alignedDraw.h);
-  ctx.restore();
-}
-
-function getMenuIdlePose(now = performance.now()) {
-  const total = MENU_IDLE_SEQUENCE.reduce((sum, segment) => sum + segment.duration, 0);
-  let cursor = now % total;
-  for (const segment of MENU_IDLE_SEQUENCE) {
-    if (cursor <= segment.duration) {
-      const progress = clamp(cursor / segment.duration, 0, 1);
-      const transition = Math.min(MENU_IDLE_TRANSITION_MS / segment.duration, 0.28);
-      const easeIn = smoothstep(0, transition, progress);
-      const easeOut = 1 - smoothstep(1 - transition, 1, progress);
-      return {
-        id: segment.id,
-        duration: segment.duration,
-        progress,
-        intensity: segment.id === "idleA" ? 1 : Math.min(easeIn, easeOut),
-      };
-    }
-    cursor -= segment.duration;
-  }
-  return { id: "idleA", duration: 2800, progress: 0, intensity: 1 };
-}
-
-function getMenuIdleMotion(pose, now) {
-  const time = now * 0.001;
-  const breath = Math.sin(time * 2.72);
-  const slowBreath = Math.sin(time * 1.38);
-  const focus = pose.intensity * Math.sin(pose.progress * Math.PI);
-  const motion = {
-    x: slowBreath * 1.15,
-    y: breath * 4.8,
-    rotate: slowBreath * 0.008,
-    scaleX: 1 - breath * 0.006,
-    scaleY: 1 + breath * 0.015,
-    weapon: 0.58 + (Math.sin(time * 4.2) + 1) * 0.18,
-    eye: 0.22,
-    cloak: 0.46 + (Math.sin(time * 1.95) + 1) * 0.24,
-    shadow: breath * 6,
-    afterimage: 0,
-    particles: 0.5,
-  };
-
-  if (pose.id === "idleB") {
-    motion.x -= focus * 5.4;
-    motion.y += focus * 6.4;
-    motion.rotate += focus * 0.05;
-    motion.scaleY -= focus * 0.016;
-    motion.weapon += focus * 0.66;
-    motion.eye += focus * 0.1;
-    motion.cloak += focus * 0.34;
-    motion.particles += focus * 0.5;
-  } else if (pose.id === "idleC") {
-    motion.y -= focus * 7.6;
-    motion.rotate -= focus * 0.024;
-    motion.scaleY += focus * 0.018;
-    motion.weapon += focus * 0.28;
-    motion.eye += focus * 0.82;
-    motion.cloak += focus * 0.26;
-    motion.particles += focus * 0.36;
-  } else if (pose.id === "idleD") {
-    const shift = Math.sin(pose.progress * Math.PI * 2);
-    const settle = Math.sin(pose.progress * Math.PI);
-    motion.x += shift * 9.8 * pose.intensity;
-    motion.y += settle * 3.4;
-    motion.rotate += shift * 0.044 * pose.intensity;
-    motion.scaleX += Math.abs(shift) * 0.02;
-    motion.scaleY -= Math.abs(shift) * 0.01;
-    motion.weapon += settle * 0.32;
-    motion.eye += settle * 0.24;
-    motion.cloak += Math.abs(shift) * 0.58;
-    motion.afterimage = Math.abs(shift) * 0.14;
-    motion.particles += settle * 0.32;
-  }
-
-  return motion;
-}
-
-function drawMenuCloakSway(motion, now) {
-  const time = now * 0.001;
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.lineCap = "round";
-  for (let i = 0; i < 5; i += 1) {
-    const sway = Math.sin(time * 2.05 + i * 0.8) * 9.5 * motion.cloak;
-    ctx.globalAlpha = 0.07 + motion.cloak * 0.055;
-    ctx.strokeStyle = i % 2 ? "rgba(121, 230, 255, 0.52)" : "rgba(190, 126, 255, 0.55)";
-    ctx.lineWidth = i === 4 ? 1 : 1.35;
-    ctx.beginPath();
-    ctx.moveTo(-78 + i * 37, 20);
-    ctx.quadraticCurveTo(-92 + i * 40 + sway, 86, -72 + i * 38 - sway * 0.52, 166);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function drawMenuWeaponPulse(motion, now) {
-  const time = now * 0.001;
-  const pulse = clamp(motion.weapon, 0, 1.35);
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.shadowColor = "#b579ff";
-  ctx.shadowBlur = 14 + pulse * 16;
-  const coreX = -52 + Math.sin(time * 2.8) * 2.2;
-  const coreY = 76 + Math.cos(time * 2.2) * 1.6;
-  const aura = 22 + pulse * 11;
-  const glow = ctx.createRadialGradient(coreX, coreY, 3, coreX, coreY, aura);
-  glow.addColorStop(0, `rgba(244, 232, 255, ${0.34 + pulse * 0.18})`);
-  glow.addColorStop(0.42, `rgba(154, 84, 255, ${0.16 + pulse * 0.12})`);
-  glow.addColorStop(1, "rgba(154, 84, 255, 0)");
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(coreX, coreY, aura, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 0.24 + pulse * 0.18;
-  ctx.fillStyle = "#d7b8ff";
-  ctx.fillRect(coreX - 4, coreY - 4, 8, 8);
-  for (let i = 0; i < 8; i += 1) {
-    const p = (time * 0.42 + i * 0.18) % 1;
-    const angle = i * 1.34 + time * 0.58;
-    const radius = 12 + p * 36;
-    const x = coreX + Math.cos(angle) * radius * 0.8;
-    const y = coreY + Math.sin(angle) * radius * 0.5 - p * 10;
-    ctx.globalAlpha = (0.15 + pulse * 0.14) * (1 - p);
-    ctx.fillStyle = i % 2 ? "#b889ff" : "#7ff2ff";
-    ctx.fillRect(x, y, 2.4, 2.4);
-  }
-  ctx.restore();
-}
-
-function drawMenuEyeGlow(motion, now) {
-  const time = now * 0.001;
-  const alpha = clamp(0.1 + motion.eye * 0.42 + Math.sin(time * 4) * 0.025, 0.08, 0.55);
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.shadowColor = "#d7ccff";
-  ctx.shadowBlur = 14 + motion.eye * 16;
-  ctx.fillStyle = `rgba(224, 238, 255, ${alpha})`;
-  ctx.beginPath();
-  ctx.ellipse(-30, -78, 12 + motion.eye * 2, 4.4, -0.12, 0, Math.PI * 2);
-  ctx.ellipse(24, -79, 12 + motion.eye * 2, 4.4, 0.12, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
-
-function drawMenuIdleAura(motion, now) {
-  const time = now * 0.001;
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.strokeStyle = `rgba(174, 123, 255, ${0.24 + motion.particles * 0.14})`;
-  ctx.shadowColor = "#9b78ff";
-  ctx.shadowBlur = 20;
-  ctx.lineWidth = 1.9;
-  ctx.beginPath();
-  ctx.ellipse(0, 132, 72 + Math.sin(time * 1.8) * 6, 20, 0, Math.PI * 0.05, Math.PI * 1.86);
-  ctx.stroke();
-  ctx.restore();
-}
-
-function drawMenuIdleParticles(anchorX, anchorY, pose, motion, now) {
-  const time = now * 0.001;
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  const count = 12 + Math.floor(motion.particles * 11);
-  for (let i = 0; i < count; i += 1) {
-    const drift = (time * (0.24 + i * 0.014) + i * 0.173) % 1;
-    const angle = i * 1.78 + time * 0.42;
-    const radius = 82 + (i % 4) * 24 + pose.intensity * 14;
-    const x = anchorX - 18 + Math.cos(angle) * radius * 0.78;
-    const y = anchorY + 112 - drift * 252 + Math.sin(angle * 1.3) * 20;
-    ctx.globalAlpha = (0.14 + motion.particles * 0.18) * (1 - Math.abs(drift - 0.5));
-    ctx.fillStyle = i % 3 === 0 ? "#7ff2ff" : i % 3 === 1 ? "#b889ff" : "#fff0a6";
-    ctx.fillRect(x, y, 3 + (i % 2), 3 + (i % 2));
-  }
   ctx.restore();
 }
 
@@ -6587,6 +6244,7 @@ const {
 });
 
 const inputController = installInputController({
+  trials,
   canvas,
   state,
   audio,
@@ -6613,6 +6271,9 @@ const inputController = installInputController({
   getUpgradeCardRect,
   getResultButtonRects,
   actions: {
+    openVoyage: voyage.open,
+    handleVoyageKey: voyage.handleKey,
+    setEquipmentStyle,
     applyAudioSettings,
     bindControl,
     chooseUpgrade,

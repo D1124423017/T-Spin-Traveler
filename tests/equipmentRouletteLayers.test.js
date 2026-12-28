@@ -44,10 +44,10 @@ describe("equipment roulette layer renderer", () => {
       .toEqual(["pointer"]);
     expect(ctx.drawImage).toHaveBeenCalledWith(
       pointerArt,
-      -306,
-      -306,
-      612,
-      612,
+      geometry.layers.pointer.x,
+      geometry.layers.pointer.y,
+      geometry.layers.pointer.w,
+      geometry.layers.pointer.h,
     );
   });
 
@@ -173,7 +173,12 @@ describe("equipment roulette layer renderer", () => {
 
     expect(geometry.center).toEqual({ x: 342, y: 382 });
     expect(geometry.drawRect).toEqual({ x: 36, y: 76, w: 612, h: 612 });
-    expect(geometry.layers.body).toEqual(geometry.layers.pointer);
+    const { pointer, body } = geometry.layers;
+    expect(body).toEqual({ x: -306, y: -306, w: 612, h: 612 });
+    expect(pointer.w).toBeLessThan(body.w / 6);
+    expect(pointer.x + pointer.w / 2).toBeCloseTo(0, 6);
+    expect(pointer.y + pointer.h + geometry.center.y).toBeCloseTo(geometry.pointerTip.y, 6);
+    expect(pointer.y).toBeGreaterThan(body.y);
     expect(geometry.slotRadius).toBeCloseTo(168.86, 2);
     expect(geometry.rotorInnerRadius).toBeCloseTo(92.73, 2);
     expect(geometry.rotorOuterRadius).toBeCloseTo(219.62, 2);

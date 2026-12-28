@@ -30,6 +30,7 @@ export function createReactMainMenuOverlayController({
   resetGame = () => false,
   setGameMode = () => false,
   startStoryScene = () => false,
+  openVoyage,
   state,
   translate = (key) => key,
   unlockAudio = () => {},
@@ -83,6 +84,7 @@ export function createReactMainMenuOverlayController({
             resetGame,
             setGameMode,
             startStoryScene,
+            openVoyage,
             state,
             unlockAudio,
           });

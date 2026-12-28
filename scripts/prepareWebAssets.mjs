@@ -1,12 +1,14 @@
-import { mkdir, readFile, stat } from "node:fs/promises";
+import { mkdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { getWebAssetPath } from "../src/data/webAssetPaths.js";
+import { prepareClassic } from "./prepareClassic.mjs";
+import { editionAssets } from "./editionAssets.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const registry = await readFile(path.join(root, "src/data/assets.js"), "utf8");
-const images = [...new Set([...registry.matchAll(/"(assets\/[^"\n]+\.png)"/g)].map((match) => match[1]))];
+await prepareClassic();
+const images = (await editionAssets()).filter(path => path.endsWith(".png"));
 let originalBytes = 0;
 let webBytes = 0;
 let cursor = 0;

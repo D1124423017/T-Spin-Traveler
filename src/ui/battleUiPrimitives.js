@@ -8,10 +8,9 @@ export function createBattleUiPrimitives({
 }) {
   function drawCharacterShadow(x, y, w, color) {
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.fillStyle = hexToRgba(color, 0.13);
+    ctx.fillStyle = "rgba(7,16,25,.42)";
     ctx.beginPath();
-    ctx.ellipse(x, y, w, 22, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y, w, 14, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
@@ -22,23 +21,23 @@ export function createBattleUiPrimitives({
     const valueText = `${Math.max(0, Math.round(textValue))}/${max}`;
     ctx.save();
     ctx.fillStyle = "rgba(255,255,255,0.08)";
-    roundedRect(x, y, w, h, 7, true, false);
+    roundedRect(x, y, w, h, 3, true, false);
     if (typeof options.trailValue === "number" && options.trailValue > value) {
       const trailRatio = max ? clamp(options.trailValue / max, 0, 1) : 0;
       ctx.fillStyle = options.trailColor || "rgba(255, 119, 130, 0.3)";
-      roundedRect(x, y, Math.max(0, w * trailRatio), h, 7, true, false);
+      roundedRect(x, y, Math.max(0, w * trailRatio), h, 3, true, false);
     }
     const gradient = ctx.createLinearGradient(x, y, x + w, y);
     gradient.addColorStop(0, color);
-    gradient.addColorStop(1, ratio < 0.35 ? "#ff7782" : "#8ff1d2");
+    gradient.addColorStop(1, ratio < 0.35 ? "#ff796e" : "#f2db90");
     ctx.fillStyle = gradient;
-    roundedRect(x, y, Math.max(0, w * ratio), h, 7, true, false);
-    ctx.strokeStyle = "rgba(241,244,250,0.34)";
+    roundedRect(x, y, Math.max(0, w * ratio), h, 3, true, false);
+    ctx.strokeStyle = "rgba(231,206,159,0.66)";
     ctx.lineWidth = 2;
-    roundedRect(x, y, w, h, 7, false, true);
+    roundedRect(x, y, w, h, 3, false, true);
     ctx.textBaseline = "middle";
     ctx.font = canvasFont("800", 11, caption, true);
-    ctx.fillStyle = "rgba(8, 11, 18, 0.78)";
+    ctx.fillStyle = w * ratio < 40 ? "#ffeeda" : "#061e29";
     ctx.fillText(caption, x + 10, y + h / 2 + 1);
     ctx.font = canvasFont("800", 12, valueText, true);
     const textW = Math.max(56, Math.min(w - 58, Math.ceil(ctx.measureText(valueText).width + 18)));

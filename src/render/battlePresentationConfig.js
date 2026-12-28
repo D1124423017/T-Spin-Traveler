@@ -7,7 +7,7 @@ export function createBattlePresentationConfig({
   uiLayout,
 }) {
   const stageBaselineOffsets = {
-    player: { centerX: -6, groundY: 384 },
+    player: { centerX: -6, groundY: 335 },
     enemy: { centerX: 12, groundY: 352 },
   };
 

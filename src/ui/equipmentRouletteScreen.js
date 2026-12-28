@@ -94,7 +94,7 @@ export function createEquipmentRouletteScreenRenderer({
       "#cbb5ff",
     );
     const back = layout.backButton;
-    drawMenuButton(back.x, back.y, back.w, back.h, t("equipmentReturnToInventory"), "");
+    drawMenuButton(back.x, back.y, back.w, back.h, t("equipmentReturnToInventory"), "Esc");
   }
 
   function drawWheel(wheel, motion, currentTime) {
@@ -106,16 +106,6 @@ export function createEquipmentRouletteScreenRenderer({
 
     drawWheelBackgroundGlow(visualPower);
     drawWheelBackgroundParticles(presentation, currentTime, pulse);
-    drawEquipmentCanvasRotor({
-      ctx,
-      geometry: wheelGeometry,
-      segments,
-      rotation: motion.rotation,
-      presentation,
-      visualPower,
-      currentTime,
-    });
-    drawRotorInterferenceUnderFrame(presentation, motion, currentTime);
     drawEquipmentWheelBody({
       ctx,
       bodyArt: layers?.body,
@@ -123,6 +113,18 @@ export function createEquipmentRouletteScreenRenderer({
       geometry: wheelGeometry,
       visualPower,
     });
+    drawEquipmentCanvasRotor({
+      ctx,
+      geometry: wheelGeometry,
+      segments,
+      emblems: equipmentRarityEmblems,
+      isImageReady,
+      rotation: state.equipmentUi?.motion ? motion.rotation : -Math.PI / segments.length,
+      presentation,
+      visualPower,
+      currentTime,
+    });
+    drawRotorInterferenceUnderFrame(presentation, motion, currentTime);
     drawPointerAuraUnderFrame(motion, presentation, pulse);
     drawFixedWheelPointer(visualPower);
   }
@@ -271,6 +273,8 @@ export function createEquipmentRouletteScreenRenderer({
     const canUpgrade = !maxed
       && (state.metaProgress?.riftEnergy || 0) >= upgradeCost;
     const canDraw = (state.metaProgress?.riftEnergy || 0) >= drawCost;
+    drawCard(drawRect.x, drawRect.y + 19, drawRect.w, drawRect.h + 9);
+    if (!maxed) drawCard(upgradeRect.x, upgradeRect.y + 19, upgradeRect.w, upgradeRect.h + 9);
     drawMenuButton(
       drawRect.x,
       drawRect.y,
@@ -292,10 +296,10 @@ export function createEquipmentRouletteScreenRenderer({
     fitLabel(
       fmt("equipmentDrawCost", { cost: drawCost }),
       drawRect.x + 14,
-      drawRect.y + drawRect.h + 15,
+      drawRect.y + drawRect.h + 18,
       drawRect.w - 28,
-      11,
-      canDraw ? "rgba(255, 240, 166, 0.74)" : "rgba(225, 232, 255, 0.46)",
+      14,
+      canDraw ? "#ffe4a4" : "#edddbd",
       9,
       "800",
     );
@@ -303,10 +307,10 @@ export function createEquipmentRouletteScreenRenderer({
       fitLabel(
         fmt("equipmentUpgradeCost", { cost: upgradeCost }),
         upgradeRect.x + 14,
-        upgradeRect.y + upgradeRect.h + 15,
+        upgradeRect.y + upgradeRect.h + 18,
         upgradeRect.w - 28,
-        11,
-        canUpgrade ? "rgba(158, 223, 248, 0.74)" : "rgba(225, 232, 255, 0.46)",
+        14,
+        canUpgrade ? "#aff4ff" : "#edddbd",
         9,
         "800",
       );
@@ -316,33 +320,25 @@ export function createEquipmentRouletteScreenRenderer({
   function drawOdds(wheel) {
     const rect = layout.odds;
     drawCard(rect.x, rect.y, rect.w, rect.h);
-    label(t("equipmentOddsTitle"), rect.x + 18, rect.y + 27, 11, "#9edff8");
+    label(t("equipmentOddsTitle"), rect.x + 20, rect.y + 28, 14, "#b6dddf");
     const columnWidth = (rect.w - 36) / EQUIPMENT_RARITY_ORDER.length;
     EQUIPMENT_RARITY_ORDER.forEach((rarity, index) => {
       const style = getEquipmentRarityStyle(rarity);
-      const x = rect.x + 18 + index * columnWidth;
-      label(EQUIPMENT_RARITY_RUNES[rarity], x, rect.y + 61, 20, style.color);
-      fitLabel(
-        t(`equipmentRarity.${rarity}`),
-        x + 26,
-        rect.y + 58,
-        columnWidth - 30,
-        11,
-        style.titleColor,
-        8,
-        "900",
-        true,
-      );
-      label(`${wheel.weights[rarity]}%`, x + 26, rect.y + 84, 13, "#f4f0ff");
+      const x = rect.x + 19 + index * columnWidth;
+      const emblem = equipmentRarityEmblems[rarity];
+      if (isImageReady(emblem)) drawImageContain(emblem, x, rect.y + 51, 41, 41);
+      else label(EQUIPMENT_RARITY_RUNES[rarity], x + 8, rect.y + 80, 20, style.color);
+      fitLabel(t(`equipmentRarity.${rarity}`), x + 45, rect.y + 63, columnWidth - 45, 14, style.titleColor, 10, "900", true);
+      label(`${wheel.weights[rarity]}%`, x + 45, rect.y + 90, 18, "#fff2d2");
     });
     fitLabel(
       t("equipmentDrawPricingHint"),
       rect.x + 18,
-      rect.y + rect.h - 10,
+      rect.y + rect.h - 25,
       rect.w - 36,
+      13,
+      "#dbcdb8",
       10,
-      "rgba(229,220,255,0.64)",
-      8,
       "800",
     );
   }
@@ -350,25 +346,27 @@ export function createEquipmentRouletteScreenRenderer({
   function drawMessage() {
     const message = state.equipmentUi?.message;
     if (message?.key && now() <= message.until) {
+      drawCard(layout.message.x, layout.message.y - 18, layout.message.w, 51);
       fitLabel(
         fmt(message.key, message.vars || {}),
-        layout.message.x,
-        layout.message.y,
-        layout.message.w,
-        13,
+        layout.message.x + 16,
+        layout.message.y + 12,
+        layout.message.w - 32,
+        16,
         "#f0dcff",
         10,
         "900",
         true,
       );
     }
+    drawCard(layout.controlsHint.x, layout.controlsHint.y - 25, layout.controlsHint.w, 42);
     fitLabel(
       t("equipmentRouletteControlsHint"),
-      layout.controlsHint.x,
+      layout.controlsHint.x + 20,
       layout.controlsHint.y,
-      layout.controlsHint.w,
-      11,
-      "rgba(225,232,255,0.68)",
+      layout.controlsHint.w - 38,
+      14,
+      "#f0d7ac",
       9,
       "800",
     );

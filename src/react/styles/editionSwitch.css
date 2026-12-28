@@ -1,0 +1,117 @@
+.tst-editions, .tst-crossing-skip {
+  --trim: #efc475;
+  --highlight: #fff0c1;
+  --ground: #091627;
+  --ink: #36240e;
+  position: absolute;
+  top: 3.25%;
+  right: 2.4%;
+  z-index: 8;
+  display: flex;
+  align-items: stretch;
+  padding: 3px;
+  background: var(--ground);
+  border: 1px solid var(--trim);
+  box-shadow: 0 2px 6px #01041588, 0 0 0 2px #07111ecc;
+  border-radius: 4px;
+  font: 700 clamp(12px, 1.27cqw, 22px)/1.2 'Microsoft JhengHei', 'Segoe UI', sans-serif;
+  letter-spacing: .05em;
+  pointer-events: auto;
+  user-select: none;
+  white-space: nowrap;
+}
+[data-edition="classic"] :is(.tst-editions,.tst-crossing-skip) {
+  --trim: #b49be9;
+  --highlight: #f0e7ff;
+  --ink: #20123e;
+  --ground: #0b091f;
+  right: 4.5%;
+}
+.tst-editions > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55em;
+  padding: .43em .88em;
+  border: 0;
+  border-radius: 2px;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.tst-editions > span {
+  color: var(--ink);
+  background: linear-gradient(174deg,var(--highlight),var(--trim));
+}
+.tst-editions > span::before {
+  content: "";
+  width: .43em;
+  height: .43em;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.tst-editions > button, .tst-crossing-skip {
+  cursor: pointer;
+  color: var(--highlight);
+  background: var(--ground);
+}
+.tst-editions > button:hover, .tst-crossing-skip:hover {
+  background: #293154;
+  color: white;
+}
+.tst-editions > button:focus-visible, .tst-crossing-skip:focus-visible {
+  outline: 2px solid var(--highlight);
+  outline-offset: -2px;
+}
+.tst-editions kbd, .tst-crossing-skip kbd {
+  font: 700 .78em/1.25 'Segoe UI', sans-serif;
+  border: 1px solid var(--trim);
+  border-radius: 3px;
+  padding: 0 .3em;
+}
+.tst-crossing {
+  position: absolute;
+  inset: 0;
+  z-index: 999;
+  container-type: inline-size;
+  overflow: hidden;
+  isolation: isolate;
+  cursor: default;
+  touch-action: none;
+}
+.tst-crossing canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  box-shadow: none;
+  pointer-events: none;
+}
+.tst-crossing .tst-crossing-skip {
+  top: auto;
+  bottom: 4%;
+  padding: .42em .86em;
+  align-items: center;
+  gap: .65em;
+  opacity: .83;
+}
+.tst-crossing-skip:hover, .tst-crossing-skip:focus-visible { opacity: 1 }
+/* Keep the original keycaps clear of the lower battle HUD at small heights. */
+@media (min-width: 761px) {
+  [data-edition="classic"] .shell { container-type: inline-size }
+  [data-edition="classic"] .screen-note {
+    gap: .45cqw;
+    font-size: 1.04cqw;
+    padding: .3cqw .7cqw;
+    bottom: .5cqw;
+    width: max-content;
+  }
+  [data-edition="classic"] .screen-note span {
+    padding: .22cqw .65cqw;
+    min-height: 0;
+  }
+}
+@media (max-height: 410px) {
+  .tst-editions { top: 1.5% }
+  .tst-editions > * { padding: .25em .65em }
+}

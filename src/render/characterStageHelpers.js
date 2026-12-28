@@ -36,6 +36,7 @@ export function createCharacterStageHelpers({
 
   function drawStageGlow(x, y, r, color) {
     ctx.save();
+    ctx.globalAlpha *= 0.4;
     const g = ctx.createRadialGradient(x, y, 18, x, y, r);
     g.addColorStop(0, hexToRgba(color, 0.22));
     g.addColorStop(0.55, hexToRgba(color, 0.08));
@@ -49,6 +50,7 @@ export function createCharacterStageHelpers({
 
   function drawPresentationSigil(x, y, r, color) {
     ctx.save();
+    ctx.globalAlpha *= 0.23;
     ctx.globalCompositeOperation = "lighter";
     ctx.translate(x, y);
     ctx.strokeStyle = hexToRgba(color, 0.18);

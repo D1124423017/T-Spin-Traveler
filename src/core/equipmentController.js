@@ -1,12 +1,14 @@
 import {
   EQUIPMENT_SCREEN_VIEWS,
   getEquipmentDrawCost,
+  getEquipmentStyle,
   getEquipmentWheelLevel,
   getEquipmentWheelUpgradeCost,
 } from "../data/equipment.js";
 import {
   drawEquipment,
   equipOwnedItem,
+  normalizeEquipmentProgress,
   unequipOwnedItem,
   upgradeEquipmentWheel,
 } from "./equipmentProgress.js";
@@ -144,6 +146,26 @@ export function createEquipmentController({
     return true;
   }
 
+  function setEquipmentStyle(styleId) {
+    if (state.equipmentUi.view !== EQUIPMENT_SCREEN_VIEWS.styles) return false;
+    const style = getEquipmentStyle(styleId);
+    if (styleId !== null && !style) return false;
+    const before = loadMetaProgress();
+    const equipment = normalizeEquipmentProgress({ ...before.equipment, styleId });
+    saveMetaProgress({ ...before, equipment });
+    // An unavailable browser store must not show a style that will vanish at battle start.
+    state.metaProgress = loadMetaProgress();
+    if ((state.metaProgress.equipment?.styleId ?? null) !== styleId) {
+      setMessage("style.saveFailed", {}, 3500);
+      playSfx("metaUpgradeFail");
+      return false;
+    }
+    setMessage(style ? "style.activated" : "style.removed",
+      style ? { name: translate(style.nameKey) } : {});
+    playSfx(style ? "hold" : "uiCancel");
+    return true;
+  }
+
   function equipEquipmentItem(itemId) {
     if (state.equipmentUi.view !== EQUIPMENT_SCREEN_VIEWS.inventory) return false;
     const nextProgress = loadMetaProgress();
@@ -170,6 +192,7 @@ export function createEquipmentController({
     openEquipmentScreen,
     openEquipmentRoulette,
     returnToEquipmentInventory,
+    setEquipmentStyle,
     upgradeEquipmentRoulette,
   };
 }

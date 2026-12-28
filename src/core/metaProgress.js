@@ -1,3 +1,4 @@
+import { getBrowserStorage } from "./browserStorage.js";
 import { getAscensionMaxLevel } from "./ascensionChallenge.js";
 import {
   DEFAULT_EQUIPMENT_PROGRESS,
@@ -176,7 +177,7 @@ export function getMetaBonuses(progress) {
   };
 }
 
-export function loadMetaProgress(storage = globalThis?.localStorage) {
+export function loadMetaProgress(storage = getBrowserStorage()) {
   try {
     const raw = storage?.getItem?.(META_PROGRESS_STORAGE_KEY);
     if (raw) return normalizeMetaProgress(JSON.parse(raw));
@@ -194,7 +195,7 @@ export function loadMetaProgress(storage = globalThis?.localStorage) {
   }
 }
 
-export function saveMetaProgress(progress, storage = globalThis?.localStorage) {
+export function saveMetaProgress(progress, storage = getBrowserStorage()) {
   try {
     storage?.setItem?.(META_PROGRESS_STORAGE_KEY, JSON.stringify(normalizeMetaProgress(progress)));
   } catch {

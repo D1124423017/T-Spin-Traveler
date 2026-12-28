@@ -46,7 +46,7 @@ export function createPauseOverlayRenderer({
     );
     drawMenuButton(menu.x + 56, menu.y + 216, menu.w - 112, 44, t("restart"), "R");
     drawMenuButton(menu.x + 56, menu.y + 270, menu.w - 112, 44, t("settings"), "");
-    drawMenuButton(menu.x + 56, menu.y + 324, menu.w - 112, 44, t("menu"), "Esc");
+    drawMenuButton(menu.x + 56, menu.y + 324, menu.w - 112, 44, t("menu"), "");
     drawPauseStat(menu.x + 58, menu.y + 400, t("waveLabel"), state.wave);
     drawPauseStat(menu.x + 252, menu.y + 400, t("comboLabel"), state.combo);
     ctx.restore();

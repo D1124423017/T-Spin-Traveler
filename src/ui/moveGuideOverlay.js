@@ -1,3 +1,4 @@
+import { TRIAL_LAYOUT } from "./trialLayout.js";
 import {
   drawOverlayGlassPanel,
   drawOverlayGlassSection,
@@ -43,7 +44,8 @@ export function createMoveGuideOverlayRenderer({
       drawGuideRow(rowX, 214 + index * 54, row[0], row[1], row[2], rowW);
     });
     drawDamageRulesBox(rowX, 544, rowW, 54);
-    drawMenuButton(232, 606, 180, 40, t("back"), "Esc");
+    const { x, y, w, h } = TRIAL_LAYOUT.closeGuide;
+    drawMenuButton(x, y, w, h, t("trialReturn"), "Esc");
     ctx.restore();
   }
 

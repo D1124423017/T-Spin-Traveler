@@ -1,9 +1,9 @@
 export const UPGRADE_CARD_ASSET_SIZE = Object.freeze({ w: 1024, h: 1536 });
 
 export const UPGRADE_CARD_SAFE_ZONES = Object.freeze({
-  badge: Object.freeze({ x: 90, y: 70, w: 300, h: 80 }),
-  portrait: Object.freeze({ x: 120, y: 70, w: 784, h: 430 }),
-  title: Object.freeze({ x: 120, y: 900, w: 784, h: 96 }),
+  badge: Object.freeze({ x: 159, y: 110, w: 342, h: 92 }),
+  portrait: Object.freeze({ x: 280, y: 212, w: 464, h: 464 }),
+  title: Object.freeze({ x: 100, y: 690, w: 824, h: 110 }),
   tags: Object.freeze({ x: 120, y: 1034, w: 784, h: 78 }),
   desc: Object.freeze({ x: 120, y: 1160, w: 784, h: 110 }),
   trait: Object.freeze({ x: 120, y: 1318, w: 784, h: 84 }),
@@ -11,8 +11,8 @@ export const UPGRADE_CARD_SAFE_ZONES = Object.freeze({
 
 export const SPECIAL_UPGRADE_CARD_SAFE_ZONES = Object.freeze({
   badge: UPGRADE_CARD_SAFE_ZONES.badge,
-  portrait: Object.freeze({ x: 120, y: 70, w: 784, h: 560 }),
-  title: Object.freeze({ x: 120, y: 1020, w: 784, h: 76 }),
+  portrait: Object.freeze({ x: 260, y: 226, w: 504, h: 504 }),
+  title: Object.freeze({ x: 100, y: 750, w: 824, h: 110 }),
   tags: Object.freeze({ x: 120, y: 1132, w: 784, h: 70 }),
   desc: Object.freeze({ x: 120, y: 1228, w: 784, h: 72 }),
   trait: Object.freeze({ x: 120, y: 1352, w: 784, h: 72 }),
@@ -52,8 +52,8 @@ export function getUpgradeDraftLayout() {
   const panel = getUpgradeOverlayPanelRect();
   return {
     panel,
-    title: { x: panel.x + 62, y: panel.y + 62, w: 530, size: 36 },
-    bondSummary: { x: panel.x + 486, y: panel.y + 56 },
+    title: { x: panel.x + 62, y: panel.y + 48, w: 395, size: 32 },
+    bondSummary: { x: panel.x + 486, y: panel.y + 25 },
     selectedDetail: getUpgradeSelectedDetailRect(),
     detailToggle: getUpgradeDetailToggleRect(),
     buildButton: getCurrentBuildButtonRect(),
@@ -89,32 +89,32 @@ export function getUpgradeCardContentLayout(card, variant = "default") {
   const textFrame = scaleCardZone(card, variant === "special" ? SPECIAL_UPGRADE_CARD_TEXT_FRAME_ZONE : UPGRADE_CARD_TEXT_FRAME_ZONE);
   const trait = scaleCardZone(card, zones.trait);
   const isSpecial = variant === "special";
-  const titleText = { x: title.x, y: title.y + 7, w: title.w, lineH: 14, size: 13, maxLines: 2 };
+  const titleText = { x: title.x + title.w / 2, y: title.y + 19, w: title.w, size: 20 };
   const tagsText = { x: textFrame.x, y: textFrame.y + (isSpecial ? 2 : 0), w: textFrame.w, maxTags: 3 };
   const descText = {
     x: textFrame.x,
-    y: textFrame.y + (isSpecial ? 39 : 44),
+    y: textFrame.y + 44,
     w: textFrame.w,
     lineH: isSpecial ? 14 : 15,
     size: isSpecial ? 11 : 12,
     maxLines: 2,
   };
-  const traitHint = { x: trait.x, y: trait.y, w: trait.w, h: Math.max(34, trait.h) };
+  const traitHint = { x: trait.x, y: trait.y - (isSpecial ? 16 : 10), w: trait.w, h: Math.max(26, trait.h) };
   return {
     badge: { ...badge, h: Math.max(22, badge.h) },
     portrait,
     title: titleText,
     tags: tagsText,
-    divider: { x: textFrame.x, y: descText.y - 10, w: textFrame.w },
+    divider: { x: textFrame.x, y: descText.y - 18, w: textFrame.w },
     desc: descText,
     trait: traitHint,
     panels: {
       tags: { x: tagsText.x - 6, y: tagsText.y - 4, w: tagsText.w + 12, h: 28 },
       desc: {
         x: descText.x - 7,
-        y: descText.y - 7,
+        y: descText.y - 16,
         w: descText.w + 14,
-        h: descText.lineH * descText.maxLines + 15,
+        h: descText.lineH * descText.maxLines + 9,
       },
     },
   };
@@ -122,7 +122,7 @@ export function getUpgradeCardContentLayout(card, variant = "default") {
 
 export function getCurrentBuildButtonRect() {
   const panel = getUpgradeOverlayPanelRect();
-  return { x: panel.x + panel.w - 190, y: panel.y + 52, w: 150, h: 36 };
+  return { x: panel.x + panel.w - 190, y: panel.y + 21, w: 150, h: 36 };
 }
 
 export function getCurrentBuildPanelRect() {

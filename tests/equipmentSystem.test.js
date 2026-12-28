@@ -154,6 +154,20 @@ describe("equipment data", () => {
     expect(levelOne.filter(({ rarity }) => rarity === "relic")).toHaveLength(1);
   });
 
+  it("stops at the displayed tier for every possible roll, including a 2% legendary", () => {
+    for (const { level, weights } of EQUIPMENT_WHEEL_LEVELS) {
+      const segments = buildEquipmentWheelSegments(level);
+      for (const [rarity, weight] of Object.entries(weights)) {
+        expect(segments.some(slot => slot.rarity === rarity)).toBe(weight > 0);
+        if (!weight) continue;
+        for (const roll of [0, 0.5, 0.999999, 1]) {
+          const motion = createEquipmentSpinMotion({ wheelLevel: level, rarity, random: () => roll });
+          expect(segments[motion.targetIndex].rarity).toBe(rarity);
+        }
+      }
+    }
+  });
+
   it("uses the requested draw prices and a progressive wheel upgrade curve", () => {
     expect(EQUIPMENT_DRAW_COSTS).toEqual({ first: 100, repeat: 300 });
     expect(getEquipmentDrawCost({ drawCount: 0 })).toBe(100);

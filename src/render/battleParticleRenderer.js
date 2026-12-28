@@ -1,9 +1,14 @@
+import { clipBattleEffects } from "./renderStyles.js";
+
 export function createBattleParticleRenderer({
   ctx,
   state,
+  uiLayout,
 }) {
   function drawBursts() {
+    if (!state.bursts.length) return;
     ctx.save();
+    clipBattleEffects(ctx, uiLayout);
     ctx.globalCompositeOperation = "lighter";
     for (const burst of state.bursts) {
       const t = 1 - burst.life / burst.duration;
@@ -24,7 +29,9 @@ export function createBattleParticleRenderer({
   }
 
   function drawParticles() {
+    if (!state.particles.length) return;
     ctx.save();
+    clipBattleEffects(ctx, uiLayout);
     ctx.globalCompositeOperation = "lighter";
     for (const particle of state.particles) {
       if (particle.kind === "enemy-death") {

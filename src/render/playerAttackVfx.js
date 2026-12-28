@@ -1,3 +1,4 @@
+import { swordExposure } from "./illustratedFrames.js";
 import {
   heroB2BSheet,
   heroCombo1Sheet,
@@ -5,6 +6,8 @@ import {
   heroCombo3Sheet,
   heroImpactBurstSheet,
   heroLineClearSlashSheet,
+  heroDoubleSlashSheet,
+  heroTripleSlashSheet,
   heroSwordWaveSheet,
   heroTetrisSheet,
   heroTSpinSheet,
@@ -16,34 +19,8 @@ import {
 } from "./animationTiming.js";
 
 const FRAMES_16 = Object.freeze(Array.from({ length: 16 }, (_, index) => index));
-const HERO_ATTACK_DRAW = Object.freeze({ x: -320, y: -600, w: 640, h: 720 });
-const HERO_ATTACK_BOTTOM_OFFSET = 85;
-
-function fixedFrameRects({
-  cellWidth,
-  cellHeight,
-  x = 0,
-  y = 0,
-  w = cellWidth,
-  h = cellHeight,
-}) {
-  return Object.freeze(FRAMES_16.map((frame) => Object.freeze({
-    x: (frame % 4) * cellWidth + x,
-    y: Math.floor(frame / 4) * cellHeight + y,
-    w,
-    h,
-  })));
-}
-
-// The generated sheets reserve their top 192px for transparent VFX space.
-// Render from the shared body viewport so that effects do not shrink NOA.
-const HERO_ATTACK_FRAME_RECTS = fixedFrameRects({
-  cellWidth: 512,
-  cellHeight: 768,
-  y: 192,
-  w: 512,
-  h: 576,
-});
+const HERO_ATTACK_DRAW = Object.freeze({ x: -170, y: -340, w: 340, h: 340 });
+const HERO_ATTACK_BOTTOM_OFFSET = 8;
 
 function sheetConfig({
   id,
@@ -54,15 +31,14 @@ function sheetConfig({
   hitRatio,
   label,
   draw,
-  frameRects,
   bottomOffset,
   blendFrames = false,
 }) {
   return Object.freeze({
     id,
     image,
-    columns: 4,
-    rows: 4,
+    columns: 3,
+    rows: 3,
     frames: FRAMES_16,
     frameMs,
     timing,
@@ -70,7 +46,7 @@ function sheetConfig({
     hitRatio,
     label,
     draw,
-    frameRects,
+    frameRects: swordExposure(hitFrame),
     bottomOffset,
     noKeying: true,
     cropInset: 0,
@@ -87,29 +63,26 @@ export const PLAYER_ATTACK_HERO_ANIMATIONS = Object.freeze({
     hitFrame: 9,
     label: "Slash",
     draw: HERO_ATTACK_DRAW,
-    frameRects: HERO_ATTACK_FRAME_RECTS,
     bottomOffset: HERO_ATTACK_BOTTOM_OFFSET,
   }),
   doubleSlash: sheetConfig({
     id: "doubleSlash",
-    image: heroLineClearSlashSheet,
+    image: heroDoubleSlashSheet,
     frameMs: 56,
     timing: [68, 64, 58, 54, 50, 48, 50, 58, 56, 52, 48, 54, 64, 72, 80, 86],
     hitFrame: 11,
     label: "Double Slash",
     draw: HERO_ATTACK_DRAW,
-    frameRects: HERO_ATTACK_FRAME_RECTS,
     bottomOffset: HERO_ATTACK_BOTTOM_OFFSET,
   }),
   tripleSlash: sheetConfig({
     id: "tripleSlash",
-    image: heroLineClearSlashSheet,
+    image: heroTripleSlashSheet,
     frameMs: 54,
     timing: [66, 62, 56, 52, 48, 46, 48, 54, 50, 48, 46, 52, 62, 70, 78, 84],
     hitFrame: 12,
     label: "Triple Slash",
     draw: HERO_ATTACK_DRAW,
-    frameRects: HERO_ATTACK_FRAME_RECTS,
     bottomOffset: HERO_ATTACK_BOTTOM_OFFSET,
   }),
   combo1: sheetConfig({
@@ -120,7 +93,6 @@ export const PLAYER_ATTACK_HERO_ANIMATIONS = Object.freeze({
     hitFrame: 8,
     label: "Combo I",
     draw: HERO_ATTACK_DRAW,
-    frameRects: HERO_ATTACK_FRAME_RECTS,
     bottomOffset: HERO_ATTACK_BOTTOM_OFFSET,
   }),
   combo2: sheetConfig({
@@ -131,7 +103,6 @@ export const PLAYER_ATTACK_HERO_ANIMATIONS = Object.freeze({
     hitFrame: 9,
     label: "Combo II",
     draw: HERO_ATTACK_DRAW,
-    frameRects: HERO_ATTACK_FRAME_RECTS,
     bottomOffset: HERO_ATTACK_BOTTOM_OFFSET,
   }),
   combo3: sheetConfig({
@@ -142,7 +113,6 @@ export const PLAYER_ATTACK_HERO_ANIMATIONS = Object.freeze({
     hitFrame: 10,
     label: "Combo III",
     draw: HERO_ATTACK_DRAW,
-    frameRects: HERO_ATTACK_FRAME_RECTS,
     bottomOffset: HERO_ATTACK_BOTTOM_OFFSET,
   }),
   combo: sheetConfig({
@@ -153,7 +123,6 @@ export const PLAYER_ATTACK_HERO_ANIMATIONS = Object.freeze({
     hitFrame: 10,
     label: "COMBO",
     draw: HERO_ATTACK_DRAW,
-    frameRects: HERO_ATTACK_FRAME_RECTS,
     bottomOffset: HERO_ATTACK_BOTTOM_OFFSET,
   }),
   tetris: sheetConfig({
@@ -164,7 +133,6 @@ export const PLAYER_ATTACK_HERO_ANIMATIONS = Object.freeze({
     hitFrame: 12,
     label: "TETRIS",
     draw: HERO_ATTACK_DRAW,
-    frameRects: HERO_ATTACK_FRAME_RECTS,
     bottomOffset: HERO_ATTACK_BOTTOM_OFFSET,
   }),
   tspin: sheetConfig({
@@ -175,7 +143,6 @@ export const PLAYER_ATTACK_HERO_ANIMATIONS = Object.freeze({
     hitFrame: 10,
     label: "T-SPIN",
     draw: HERO_ATTACK_DRAW,
-    frameRects: HERO_ATTACK_FRAME_RECTS,
     bottomOffset: HERO_ATTACK_BOTTOM_OFFSET,
   }),
   b2b: sheetConfig({
@@ -186,7 +153,6 @@ export const PLAYER_ATTACK_HERO_ANIMATIONS = Object.freeze({
     hitFrame: 11,
     label: "B2B",
     draw: HERO_ATTACK_DRAW,
-    frameRects: HERO_ATTACK_FRAME_RECTS,
     bottomOffset: HERO_ATTACK_BOTTOM_OFFSET,
   }),
   ultimate: sheetConfig({
@@ -196,7 +162,6 @@ export const PLAYER_ATTACK_HERO_ANIMATIONS = Object.freeze({
     hitRatio: 0.55,
     label: "Perfect Clear Rift",
     draw: HERO_ATTACK_DRAW,
-    frameRects: HERO_ATTACK_FRAME_RECTS,
     bottomOffset: HERO_ATTACK_BOTTOM_OFFSET,
   }),
 });
@@ -332,8 +297,8 @@ export function resolvePlayerAttackVfx(style, comboStyle = "") {
     projectile: Object.freeze({
       id: `player-projectile-${vfxStyle}`,
       image: heroSwordWaveSheet,
-      columns: 4,
-      rows: 4,
+      columns: 3,
+      rows: 3,
       frames: FRAMES_16,
       frameMs: Math.max(28, Math.floor(projectileDurationMs / 16)),
       noKeying: true,
@@ -347,8 +312,8 @@ export function resolvePlayerAttackVfx(style, comboStyle = "") {
     impact: Object.freeze({
       id: `player-impact-${vfxStyle}`,
       image: heroImpactBurstSheet,
-      columns: 4,
-      rows: 4,
+      columns: 3,
+      rows: 3,
       frames: FRAMES_16,
       frameMs: Math.max(28, Math.floor(impactDurationMs / 16)),
       noKeying: true,

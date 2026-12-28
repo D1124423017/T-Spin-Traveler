@@ -10,6 +10,11 @@ globalThis.Audio = MockMedia;
 
 const {
   ASSET_VERSION,
+  chapterPanels,
+  getAssetSummary,
+  getImageAssetRecord,
+  prioritizeImage,
+  preloadAll,
   assetPath,
   getRuntimeAssetBasePath,
 } = await import("../src/data/assets.js");
@@ -83,5 +88,26 @@ describe("asset path resolution", () => {
     } finally {
       delete globalThis.window;
     }
+  });
+});
+
+describe("on-demand story plates", () => {
+  it("opens and prefetches just the selected spread, then supports a full asset pass", () => {
+    const pages = Object.values(chapterPanels);
+    expect(pages.every(page => getImageAssetRecord(page).status === "deferred")).toBe(true);
+    const before = getAssetSummary().counts;
+    const cover = prioritizeImage(chapterPanels.hen01);
+    expect(prioritizeImage(chapterPanels.hen01)).toBe(cover);
+    expect(cover.status).toBe("loading");
+    expect(getAssetSummary().counts.deferred).toBe(before.deferred - 1);
+    prioritizeImage(chapterPanels.hen02);
+    expect(getAssetSummary().counts.deferred).toBe(before.deferred - 2);
+    expect(getImageAssetRecord(chapterPanels.fin01).status).toBe("deferred");
+    preloadAll();
+    const counts = getAssetSummary().counts;
+    expect(counts.deferred || 0).toBe(0);
+    preloadAll();
+    expect(getAssetSummary().counts).toEqual(counts);
+    expect(pages.every(page => getImageAssetRecord(page).status === "loading")).toBe(true);
   });
 });

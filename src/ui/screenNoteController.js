@@ -7,7 +7,7 @@ export function getScreenNoteViewState({
   now,
 } = {}) {
   const showPlayHints = mode === "playing";
-  const showReferenceHints = mode === "paused" || settingsOpen || mode === "guide";
+  const showReferenceHints = mode === "paused" || settingsOpen;
   const showHints = showPlayHints || showReferenceHints;
   return {
     menu: !showHints,

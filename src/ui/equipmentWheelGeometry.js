@@ -18,9 +18,12 @@ export const EQUIPMENT_WHEEL_LAYER_METADATA = Object.freeze({
     sourceCenterX: 627,
     sourceCenterY: 627,
   }),
+  // The engraved pointer is tightly trimmed. Place the tip on the rotor,
+  // keeping the illustrated red pennant above the selected badge.
   pointer: Object.freeze({
-    sourceCenterX: 627,
-    sourceCenterY: 627,
+    width: 184, height: 184,
+    sourceCenterX: 92,
+    sourceCenterY: 184 + EQUIPMENT_WHEEL_SOURCE_GEOMETRY.centerY - EQUIPMENT_WHEEL_SOURCE_GEOMETRY.pointerTipY,
   }),
 });
 
@@ -75,8 +78,8 @@ export function createEquipmentWheelGeometry(layout) {
       Object.freeze({
         x: -metadata.sourceCenterX * scaleX,
         y: -metadata.sourceCenterY * scaleY,
-        w: drawWidth,
-        h: drawHeight,
+        w: metadata.width ? metadata.width * scaleX : drawWidth,
+        h: metadata.height ? metadata.height * scaleY : drawHeight,
       }),
     ]),
   ));

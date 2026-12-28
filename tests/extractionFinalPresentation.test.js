@@ -243,7 +243,7 @@ describe("combat animation state controller", () => {
       duration: 800,
     });
     expect(spawnEnemyDeathParticles).toHaveBeenCalledWith({ id: "king" });
-    expect(playSfx).toHaveBeenCalledWith("enemyWarnStrong");
+    expect(playSfx).toHaveBeenCalledWith("phaseChange");
     expect(state.pendingHits).toBeUndefined();
   });
 });

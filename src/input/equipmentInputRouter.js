@@ -1,6 +1,7 @@
 import {
   EQUIPMENT_FILTER_ORDER,
   EQUIPMENT_SCREEN_VIEWS,
+  EQUIPMENT_STYLES,
 } from "../data/equipment.js";
 import { getOwnedEquipmentForFilter } from "../core/equipmentProgress.js";
 import { pointInRect } from "../render/drawUtils.js";
@@ -8,6 +9,7 @@ import {
   EQUIPMENT_INVENTORY_LAYOUT,
   EQUIPMENT_INVENTORY_PAGE_SIZE,
   EQUIPMENT_ROULETTE_LAYOUT,
+  EQUIPMENT_STYLE_LAYOUT,
   getEquipmentFilterRects,
   getEquipmentInventoryPage,
   getEquipmentInventoryRects,
@@ -20,9 +22,13 @@ export function createEquipmentInputRouter({
   actions,
   inventoryLayout = EQUIPMENT_INVENTORY_LAYOUT,
   rouletteLayout = EQUIPMENT_ROULETTE_LAYOUT,
+  styleLayout = EQUIPMENT_STYLE_LAYOUT,
 } = {}) {
   function handleKeyDown({ key, code, repeat = false } = {}) {
     if (repeat) return false;
+    if (currentView() === EQUIPMENT_SCREEN_VIEWS.styles) {
+      return handleStyleKeyDown(key, code);
+    }
     if (currentView() === EQUIPMENT_SCREEN_VIEWS.roulette) {
       return handleRouletteKeyDown(key, code);
     }
@@ -35,6 +41,10 @@ export function createEquipmentInputRouter({
       return true;
     }
     const normalized = String(key).toLowerCase();
+    if (normalized === "b") {
+      openStyles();
+      return true;
+    }
     if (normalized === "r") {
       actions.openRoulette?.();
       return true;
@@ -58,6 +68,38 @@ export function createEquipmentInputRouter({
     return false;
   }
 
+  function openStyles() {
+    state.equipmentUi.view = EQUIPMENT_SCREEN_VIEWS.styles;
+    state.equipmentUi.selectedStyleIndex = Math.max(0, EQUIPMENT_STYLES.findIndex(
+      (style) => style.id === state.metaProgress?.equipment?.styleId,
+    ));
+    state.equipmentUi.message = { key: "", vars: {}, until: 0 };
+  }
+
+  function toggleStyle() {
+    const index = clampEquipmentSelection(state.equipmentUi.selectedStyleIndex, EQUIPMENT_STYLES.length);
+    const id = EQUIPMENT_STYLES[index].id;
+    actions.setEquipmentStyle?.(id === state.metaProgress?.equipment?.styleId ? null : id);
+  }
+
+  function handleStyleKeyDown(key, code) {
+    if (key === "Escape" || String(key).toLowerCase() === "b") {
+      actions.backToInventory?.();
+    } else if (key === "Enter" || key === " " || code === "Space") {
+      toggleStyle();
+    } else if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)) {
+      const count = EQUIPMENT_STYLES.length;
+      const current = clampEquipmentSelection(state.equipmentUi.selectedStyleIndex, count);
+      const direction = key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1;
+      state.equipmentUi.selectedStyleIndex = (current + direction + count) % count;
+    } else if (/^[1-9]$/.test(key) && Number(key) <= EQUIPMENT_STYLES.length) {
+      state.equipmentUi.selectedStyleIndex = Number(key) - 1;
+    } else {
+      return false;
+    }
+    return true;
+  }
+
   function handleRouletteKeyDown(key, code) {
     if (key === "Escape") {
       actions.backToInventory?.();
@@ -75,6 +117,18 @@ export function createEquipmentInputRouter({
   }
 
   function handlePointerDown(x, y) {
+    if (currentView() === EQUIPMENT_SCREEN_VIEWS.styles) {
+      if (pointIn(styleLayout.backButton, x, y)) {
+        actions.backToInventory?.();
+      } else if (pointIn(styleLayout.applyButton, x, y)) {
+        toggleStyle();
+      } else {
+        const index = styleLayout.cards.findIndex((rect) => pointIn(rect, x, y));
+        if (index < 0) return false;
+        state.equipmentUi.selectedStyleIndex = index;
+      }
+      return true;
+    }
     if (currentView() === EQUIPMENT_SCREEN_VIEWS.roulette) {
       return handleRoulettePointerDown(x, y);
     }
@@ -82,6 +136,10 @@ export function createEquipmentInputRouter({
   }
 
   function handleInventoryPointerDown(x, y) {
+    if (pointIn(inventoryLayout.styleButton, x, y)) {
+      openStyles();
+      return true;
+    }
     if (pointIn(inventoryLayout.backButton, x, y)) {
       actions.backToMain?.();
       return true;
@@ -142,6 +200,10 @@ export function createEquipmentInputRouter({
   }
 
   function isInteractivePoint(x, y) {
+    if (currentView() === EQUIPMENT_SCREEN_VIEWS.styles) {
+      return [styleLayout.backButton, styleLayout.applyButton, ...styleLayout.cards]
+        .some((rect) => pointIn(rect, x, y));
+    }
     if (currentView() === EQUIPMENT_SCREEN_VIEWS.roulette) {
       return [
         rouletteLayout.backButton,
@@ -151,6 +213,7 @@ export function createEquipmentInputRouter({
     }
     if ([
       inventoryLayout.backButton,
+      inventoryLayout.styleButton,
       inventoryLayout.rouletteButton,
       inventoryLayout.equipButton,
       ...getEquipmentFilterRects(inventoryLayout),
@@ -236,9 +299,7 @@ export function createEquipmentInputRouter({
   }
 
   function currentView() {
-    return state.equipmentUi?.view === EQUIPMENT_SCREEN_VIEWS.roulette
-      ? EQUIPMENT_SCREEN_VIEWS.roulette
-      : EQUIPMENT_SCREEN_VIEWS.inventory;
+    return state.equipmentUi?.view || EQUIPMENT_SCREEN_VIEWS.inventory;
   }
 
   return {
@@ -249,5 +310,5 @@ export function createEquipmentInputRouter({
 }
 
 function pointIn(rect, x, y) {
-  return pointInRect(x, y, rect.x, rect.y, rect.w, rect.h);
+  return Boolean(rect) && pointInRect(x, y, rect.x, rect.y, rect.w, rect.h);
 }

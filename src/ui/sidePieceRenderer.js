@@ -1,4 +1,5 @@
 import { getPiecePreviewLayout } from "./piecePreview.js";
+import { nextIsSealed } from "../combat/counter.js";
 
 export function createSidePieceLayout({
   boardX,
@@ -12,21 +13,21 @@ export function createSidePieceLayout({
     hold: {
       x: boardX - 116,
       y: boardY + 4,
-      w: 106,
+      w: 94,
       h: 112,
-      previewW: 86,
+      previewW: 74,
       previewH: 74,
       cellSize: 18,
     },
     next: {
-      x: boardX + cols * tile + 12,
+      x: boardX + cols * tile + 22,
       y: boardY + 4,
       count: 5,
-      w: 96,
+      w: 86,
       slotH: nextSlotH,
       slotGap: nextSlotGap,
       slotStep: nextSlotH + nextSlotGap,
-      previewW: 80,
+      previewW: 70,
       previewH: nextSlotH,
       cellSize: 15,
     },
@@ -53,11 +54,11 @@ export function createSidePieceRenderer({
     const hold = layout.hold;
     ctx.save();
     const locked = !state.canHold && Boolean(state.hold);
-    ctx.fillStyle = "rgba(3, 5, 10, 0.62)";
-    roundedRect(hold.x, hold.y, hold.w, hold.h, 14, true, false);
-    ctx.strokeStyle = state.canHold ? "rgba(255, 224, 162, 0.38)" : "rgba(223, 243, 255, 0.12)";
+    ctx.fillStyle = "rgba(6, 18, 35, 0.91)";
+    roundedRect(hold.x, hold.y, hold.w, hold.h, 3, true, false);
+    ctx.strokeStyle = state.canHold ? "rgba(228, 184, 107, 0.62)" : "rgba(223, 243, 255, 0.12)";
     ctx.lineWidth = 1.3;
-    roundedRect(hold.x, hold.y, hold.w, hold.h, 14, false, true);
+    roundedRect(hold.x, hold.y, hold.w, hold.h, 3, false, true);
     label(
       t("hold").toUpperCase(),
       hold.x + 11,
@@ -83,14 +84,18 @@ export function createSidePieceRenderer({
     ctx.save();
     const queuePreview = state.queue.slice(0, next.count);
     const h = 30 + next.count * next.slotH + (next.count - 1) * next.slotGap + 42;
-    ctx.fillStyle = "rgba(3, 5, 10, 0.62)";
-    roundedRect(next.x, next.y, next.w, h, 14, true, false);
-    ctx.strokeStyle = "rgba(255, 224, 162, 0.38)";
+    ctx.fillStyle = "rgba(6, 18, 35, 0.91)";
+    roundedRect(next.x, next.y, next.w, h, 3, true, false);
+    ctx.strokeStyle = "rgba(228, 184, 107, 0.62)";
     ctx.lineWidth = 1.3;
-    roundedRect(next.x, next.y, next.w, h, 14, false, true);
+    roundedRect(next.x, next.y, next.w, h, 3, false, true);
     label(t("next").toUpperCase(), next.x + 11, next.y + 22, 13, "#ffe0a3");
     for (let i = 0; i < next.count; i += 1) {
       const slotY = next.y + 30 + i * next.slotStep;
+      if (i > 0 && nextIsSealed(state)) {
+        drawHoldLockedIndicator(next.x + next.w / 2, slotY + next.previewH / 2);
+        continue;
+      }
       drawMiniPiece(
         queuePreview[i],
         next.x + 8,

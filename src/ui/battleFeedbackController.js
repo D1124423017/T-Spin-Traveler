@@ -19,7 +19,7 @@ export function createBattleFeedbackController({
     state.enemyHitIntensity = Math.max(state.enemyHitIntensity, intensity);
     showDamageNumber({
       amount,
-      position: positions.damage,
+      position: state.expedition || state.bossEncounter ? { x: 962, y: 441 } : positions.damage,
     });
   }
 

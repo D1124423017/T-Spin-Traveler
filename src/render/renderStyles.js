@@ -1,5 +1,18 @@
 export const CANVAS_STATE_RECOVERY_DEPTH = 24;
 
+// Call after save(). The cutouts share the translated battlefield coordinates,
+// so the meters remain legible even while the camera shakes on a heavy strike.
+export function clipBattleEffects(ctx, layout) {
+  if (!layout) return;
+  ctx.beginPath();
+  ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  for (const box of [layout.playerPanel, layout.enemyPanel]) {
+    ctx.rect(box.x - 1, box.y - 1, box.w + 2, box.h + 2);
+  }
+  ctx.clip("evenodd");
+  ctx.beginPath();
+}
+
 export function resetCanvasTransform(ctx) {
   if (typeof ctx.setTransform === "function") {
     ctx.setTransform(1, 0, 0, 1, 0, 0);

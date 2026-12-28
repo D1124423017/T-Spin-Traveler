@@ -7,10 +7,10 @@ import {
 import { drawBorderGlow } from "./borderGlow.js";
 
 const DEFAULT_PANEL_COLORS = Object.freeze([
-  "#6de8ff",
-  "#9b78ff",
+  "#f7d491",
+  "#c17652",
   "#fff0a6",
-  "#7ef7ff",
+  "#81c8be",
 ]);
 
 function getOverlayNow(deps = {}) {
@@ -80,41 +80,28 @@ export function drawOverlayGlassPanel(deps = {}, rect = {}, options = {}) {
   } = deps;
   if (!ctx || typeof roundedRect !== "function") return;
 
-  const radius = options.radius ?? 18;
+  const radius = Math.min(6, options.radius ?? 4);
   const glowColors = options.colors || DEFAULT_PANEL_COLORS;
   const fill = createGradient(ctx, rect.x, rect.y, rect.x + rect.w, rect.y + rect.h, [
-    [0, options.topFill || "rgba(6, 13, 22, 0.86)"],
-    [0.54, options.middleFill || "rgba(11, 12, 28, 0.78)"],
-    [1, options.bottomFill || "rgba(24, 13, 40, 0.72)"],
+    [0, options.topFill || "rgba(10, 26, 44, 0.96)"],
+    [0.54, options.middleFill || "rgba(7, 20, 35, 0.94)"],
+    [1, options.bottomFill || "rgba(11, 31, 43, 0.93)"],
   ]);
 
   ctx.save();
   ctx.fillStyle = fill || options.fallbackFill || OVERLAY_READABILITY.surface.fillStrong;
-  ctx.shadowColor = options.shadowColor || "rgba(126, 231, 255, 0.12)";
-  ctx.shadowBlur = options.shadowBlur ?? 18;
+  ctx.shadowColor = options.shadowColor || "rgba(233, 196, 126, 0.12)";
+  ctx.shadowBlur = options.shadowBlur ?? 7;
   roundedRect(rect.x, rect.y, rect.w, rect.h, radius, true, false);
   ctx.shadowBlur = 0;
 
-  ctx.strokeStyle = options.strokeStyle || "rgba(126, 231, 255, 0.32)";
+  ctx.strokeStyle = options.strokeStyle || "rgba(233, 196, 126, 0.32)";
   ctx.lineWidth = options.lineWidth || 1.45;
   roundedRect(rect.x, rect.y, rect.w, rect.h, radius, false, true);
-  ctx.strokeStyle = options.innerStrokeStyle || "rgba(184, 141, 255, 0.18)";
+  ctx.strokeStyle = options.innerStrokeStyle || "rgba(234, 201, 137, 0.18)";
   ctx.lineWidth = 1.2;
-  roundedRect(rect.x + 8, rect.y + 8, rect.w - 16, rect.h - 16, Math.max(8, radius - 5), false, true);
+  roundedRect(rect.x + 8, rect.y + 8, rect.w - 16, rect.h - 16, Math.max(2, radius - 2), false, true);
 
-  const scan = createGradient(ctx, rect.x, rect.y, rect.x + rect.w, rect.y, [
-    [0, "rgba(255,255,255,0)"],
-    [0.5, "rgba(126,231,255,0.06)"],
-    [1, "rgba(255,255,255,0)"],
-  ]);
-  if (scan) {
-    ctx.fillStyle = scan;
-    fillSafeRect(ctx, rect.x + 16, rect.y + 24, rect.w - 32, 1);
-  }
-  ctx.fillStyle = options.scanline || "rgba(126, 231, 255, 0.035)";
-  for (let y = rect.y + 52; y < rect.y + rect.h - 24; y += 36) {
-    fillSafeRect(ctx, rect.x + 18, y, rect.w - 36, 1);
-  }
   drawCornerTicks(ctx, rect, options.cornerColor);
   ctx.restore();
 
@@ -127,7 +114,7 @@ export function drawOverlayGlassPanel(deps = {}, rect = {}, options = {}) {
     colors: glowColors,
     edgeSensitivity: options.edgeSensitivity ?? 58,
     fillOpacity: options.fillOpacity ?? 0.02,
-    glowIntensity: options.glowIntensity ?? 0.64,
+    glowIntensity: options.glowIntensity ?? 0.28,
     glowRadius: options.glowRadius ?? 24,
     radius,
     selected: options.selected ?? true,
@@ -144,7 +131,7 @@ export function drawOverlayGlassSection(deps = {}, rect = {}, options = {}) {
   const hovered = options.hovered ?? isOverlayPointerInRect(deps, rect);
   const active = Boolean(options.active || options.selected || hovered);
   const color = options.color || "#8fe8dc";
-  const radius = options.radius ?? 10;
+  const radius = Math.min(4, options.radius ?? 3);
   const fillOpacity = active ? 0.2 : 0.12;
   const fill = createGradient(ctx, rect.x, rect.y, rect.x + rect.w, rect.y + rect.h, [
     [0, hexToRgba(color, fillOpacity)],
@@ -155,7 +142,7 @@ export function drawOverlayGlassSection(deps = {}, rect = {}, options = {}) {
   ctx.save();
   ctx.fillStyle = fill || (active ? hexToRgba(color, 0.16) : OVERLAY_READABILITY.surface.fill);
   roundedRect(rect.x, rect.y, rect.w, rect.h, radius, true, false);
-  ctx.strokeStyle = active ? hexToRgba(color, 0.5) : "rgba(126, 231, 255, 0.2)";
+  ctx.strokeStyle = active ? hexToRgba(color, 0.5) : "rgba(233, 196, 126, 0.2)";
   ctx.lineWidth = active ? 1.7 : 1.15;
   roundedRect(rect.x, rect.y, rect.w, rect.h, radius, false, true);
   if (options.accent !== false) {
@@ -174,10 +161,10 @@ export function drawOverlayGlassSection(deps = {}, rect = {}, options = {}) {
     roundedRect,
     now: getOverlayNow(deps),
     reducedMotion: getReducedMotion(deps),
-    colors: options.colors || [color, "#9b78ff", "#fff0a6", "#6de8ff"],
+    colors: options.colors || [color, "#c17652", "#fff0a6", "#f7d491"],
     edgeSensitivity: options.edgeSensitivity ?? 28,
     fillOpacity: options.glowFillOpacity ?? 0.018,
-    glowIntensity: active ? 0.78 : 0.32,
+    glowIntensity: active ? 0.44 : 0.16,
     glowRadius: options.glowRadius ?? 17,
     radius,
     selected: Boolean(options.selected),
@@ -193,7 +180,7 @@ export function drawOverlayTitleRule(deps = {}, x, y, width, color = "#8fe8dc") 
   const glow = createGradient(ctx, x, y, x + w, y, [
     [0, "rgba(255,255,255,0)"],
     [0.18, hexToRgba(color, 0.32)],
-    [0.72, "rgba(184, 141, 255, 0.2)"],
+    [0.72, "rgba(234, 201, 137, 0.2)"],
     [1, "rgba(255,255,255,0)"],
   ]);
   ctx.save();

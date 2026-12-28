@@ -1,14 +1,50 @@
 import { translations } from "../data/i18n.js";
 import { getAnimationDuration, getAnimationFrameInfo } from "../render/animationTiming.js";
 import { getSpriteFrameRect } from "../render/drawUtils.js";
-import { SPRITE_SHEET_CATALOG } from "./spriteSheetCatalog.js";
+import { getWebAssetPath } from "../data/webAssetPaths.js";
+import { ILLUSTRATED_SHEETS as SPRITE_SHEET_CATALOG } from "./spriteSheetCatalog.js";
 
 const SAVE_KEY = "tspin-traveler-save-v1";
 const CHECKER_SIZE = 16;
-const DEFAULT_SCALE = 1.7;
+const DEFAULT_SCALE = 1.4;
+const titles = {
+  noa_cube: ["方塊把戲","Cube trick"],
+  noa_meditate: ["靜心","Meditation"],
+  noa_wayfinder: ["尋路","Wayfinding"],
+  noa_map: ["聆聽星圖","Star chart"],
+  noa_slash: ["單消斬","Single slash"],
+  noa_double2: ["雙消斬","Double slash"],
+  noa_triple: ["三消斬","Triple slash"],
+  noa_combo1: ["連擊・起手","Chain opener"],
+  noa_combo2: ["連擊・追擊","Chain follow-up"],
+  noa_combo3: ["連擊・收勢","Chain finisher"],
+  noa_spin: ["旋轉斬","Spin slash"],
+  noa_quad2: ["四消斬","Quad slash"],
+  noa_b2b: ["連續重擊","Back-to-back"],
+  noa_ultimate: ["裂隙爆發","Rift surge"],
+  noa_hit: ["受擊","Recoil"],
+  fx_wave: ["劍波","Blade wave"],
+  fx_burst: ["劍光","Impact burst"],
+  fx_shot: ["裂隙彈","Rift bolt"],
+  fx_claw: ["爪擊","Raking claws"],
+  fx_arcane: ["秘術撞擊","Arcane strike"],
+  fx_rock: ["落石","Rockfall"],
+  fx_death: ["消散","Dissolution"],
+  fx_sunbolt: ["太陽彈","Solar bolt"],
+  fx_sunhit: ["日輪撞擊","Solar strike"],
+  fx_level: ["升級","Level up"],
+  fx_card: ["發牌","Dealing cards"],
+};
+
+function titleFor(id) {
+  return id.startsWith("a_") ? t("enemy." + id.slice(2) + ".name")
+    : titles[id]?.[language === "zh" ? 0 : 1] || id;
+}
 
 const elements = {
   title: document.querySelector("[data-i18n='spriteTestTitle']"),
+  name: document.querySelector("[data-title]"),
+  slug: document.querySelector("[data-slug]"),
   subtitle: document.querySelector("[data-i18n='spriteTestSubtitle']"),
   sheetList: document.querySelector("[data-sheet-list]"),
   canvas: document.querySelector("[data-preview-canvas]"),
@@ -34,13 +70,14 @@ let language = readSavedLanguage();
 let activeSheet = SPRITE_SHEET_CATALOG[0];
 let activeImage = null;
 let imageToken = 0;
-let playing = true;
+let playing = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let showGrid = true;
 let showChecker = true;
 let selectedFrame = 0;
 let animationStart = performance.now();
 let lastFrameTime = animationStart;
-
+let atlasBounds;
+let drawn = -1;
 function t(key) {
   const table = translations[language] || translations.zh;
   return table[key] || translations.en[key] || translations.zh[key] || key;
@@ -78,6 +115,12 @@ function applyI18n() {
 }
 
 function renderSheetButtons() {
+  elements.name.textContent = titleFor(activeSheet.id);
+  elements.slug.textContent = activeSheet.id + "   ·   " + activeSheet.columns + " × " + activeSheet.rows;
+  const hint = language === "zh" ? "點選右側任一格，或用方向鍵逐格檢查" : "Select any cell or use the arrow keys to step.";
+  elements.atlas.title = hint;
+  elements.atlas.setAttribute("aria-label", hint);
+  elements.canvas.setAttribute("aria-label", elements.name.textContent);
   elements.sheetList.innerHTML = "";
   let currentGroup = "";
   for (const sheetDef of SPRITE_SHEET_CATALOG) {
@@ -93,7 +136,12 @@ function renderSheetButtons() {
     button.className = sheetDef.id === activeSheet.id ? "sheet-button active" : "sheet-button";
     button.dataset.sheetId = sheetDef.id;
     button.setAttribute("aria-pressed", String(sheetDef.id === activeSheet.id));
-    button.innerHTML = `<span>${sheetDef.id}</span><small>${sheetDef.path}</small>`;
+    button.title = sheetDef.path;
+    const name = document.createElement("span");
+    name.textContent = titleFor(sheetDef.id);
+    const code = document.createElement("small");
+    code.textContent = sheetDef.id;
+    button.append(name, code);
     button.addEventListener("click", () => selectSheet(sheetDef.id));
     elements.sheetList.append(button);
   }
@@ -106,11 +154,18 @@ function selectSheet(id) {
   activeImage = null;
   selectedFrame = 0;
   animationStart = performance.now();
+  elements.frame.max = String(activeSheet.frames.length - 1);
   elements.frame.value = "0";
   elements.fps.value = String(activeSheet.frameMs);
   loadActiveImage();
-  renderSheetButtons();
-  updateStatus(t("spriteTestLoading"));
+  elements.name.textContent = titleFor(activeSheet.id);
+  elements.slug.textContent = activeSheet.id + "   ·   " + activeSheet.columns + " × " + activeSheet.rows;
+  elements.canvas.setAttribute("aria-label", elements.name.textContent);
+  for (const item of elements.sheetList.querySelectorAll("button")) {
+    const active = item.dataset.sheetId === activeSheet.id;
+    item.classList.toggle("active", active);
+    item.setAttribute("aria-pressed", String(active));
+  }
 }
 
 function loadActiveImage() {
@@ -121,6 +176,7 @@ function loadActiveImage() {
   image.onload = () => {
     if (token !== imageToken) return;
     activeImage = image;
+    drawn = -1;
     selectedFrame = 0;
     animationStart = performance.now();
     updateStatus();
@@ -134,7 +190,8 @@ function loadActiveImage() {
     clearCanvas(atlasCtx, elements.atlas);
   };
   updateStatus(t("spriteTestLoading"));
-  image.src = activeSheet.path;
+  const path = import.meta.env?.PROD ? getWebAssetPath(activeSheet.path) : activeSheet.path;
+  image.src = new URL("../../" + path, document.baseURI).href;
 }
 
 function setFrame(index) {
@@ -172,9 +229,7 @@ function drawPreview() {
   const frame = activeSheet.frames[selectedFrame];
   const rect = getSpriteFrameRect({ ...activeSheet, image: activeImage }, frame);
   const scale = Number(elements.scale.value) || DEFAULT_SCALE;
-  const drawW = Math.min(elements.canvas.width - 40, rect.w * scale);
-  const drawH = Math.min(elements.canvas.height - 40, rect.h * scale);
-  const fit = Math.min(drawW / rect.w, drawH / rect.h);
+  const fit = scale;
   const w = Math.max(1, rect.w * fit);
   const h = Math.max(1, rect.h * fit);
   const x = (elements.canvas.width - w) / 2;
@@ -208,6 +263,7 @@ function drawAtlas() {
 
   const cellW = w / activeSheet.columns;
   const cellH = h / activeSheet.rows;
+  atlasBounds = { x, y, w, h, cellW, cellH };
   if (showGrid) {
     atlasCtx.strokeStyle = "rgba(126, 232, 222, 0.72)";
     atlasCtx.lineWidth = 1;
@@ -233,6 +289,7 @@ function drawAtlas() {
 }
 
 function updateStatus(override = "") {
+  if (!activeImage && !override) return;
   const duration = getAnimationDuration(activeSheet);
   const fps = Math.round(1000 / activeSheet.frameMs);
   const dimensions = activeImage
@@ -261,9 +318,12 @@ function tick(now) {
     animationStart += now - lastFrameTime;
   }
 
-  drawPreview();
-  drawAtlas();
-  updateStatus();
+  if (activeImage && selectedFrame !== drawn) {
+    drawPreview();
+    drawAtlas();
+    updateStatus();
+    drawn = selectedFrame;
+  }
   lastFrameTime = now;
   requestAnimationFrame(tick);
 }
@@ -272,7 +332,7 @@ elements.fps.addEventListener("change", () => {
   const value = Number(elements.fps.value);
   activeSheet = {
     ...activeSheet,
-    frameMs: Number.isFinite(value) && value > 0 ? Math.round(value) : activeSheet.frameMs,
+    frameMs: Number.isFinite(value) && value > 0 ? Math.min(500, Math.max(16, Math.round(value))) : activeSheet.frameMs,
   };
   elements.fps.value = String(activeSheet.frameMs);
   animationStart = performance.now();
@@ -290,11 +350,34 @@ elements.prev.addEventListener("click", () => setFrame(selectedFrame - 1));
 elements.next.addEventListener("click", () => setFrame(selectedFrame + 1));
 elements.grid.addEventListener("click", () => {
   showGrid = !showGrid;
+  drawn = -1;
   elements.grid.textContent = showGrid ? t("spriteTestGridOn") : t("spriteTestGridOff");
 });
 elements.checker.addEventListener("click", () => {
   showChecker = !showChecker;
+  drawn = -1;
   elements.checker.textContent = showChecker ? t("spriteTestCheckerOn") : t("spriteTestCheckerOff");
+});
+elements.atlas.addEventListener("click", event => {
+  if (!activeImage || !atlasBounds) return;
+  const area = elements.atlas.getBoundingClientRect();
+  const { x, y, w, h, cellW, cellH } = atlasBounds;
+  const localX = (event.clientX - area.left) * elements.atlas.width / area.width - x;
+  const localY = (event.clientY - area.top) * elements.atlas.height / area.height - y;
+  if (localX < 0 || localY < 0 || localX >= w || localY >= h) return;
+  setFrame(Math.floor(localX / cellW) + Math.floor(localY / cellH) * activeSheet.columns);
+});
+elements.atlas.addEventListener("keydown", event => {
+  if (event.key === " ") {
+    event.preventDefault();
+    elements.play.click();
+    return;
+  }
+  const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: activeSheet.columns, ArrowUp: -activeSheet.columns }[event.key];
+  if (!step) return;
+  event.preventDefault();
+  const count = activeSheet.frames.length;
+  setFrame((selectedFrame + count + step) % count);
 });
 elements.zh.addEventListener("click", () => {
   language = "zh";

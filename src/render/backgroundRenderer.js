@@ -1,21 +1,68 @@
+import { awakenedForm } from "../data/bossForms.js";
+import { drawDistantScene } from "./battleDepth.js";
 import {
   BACKGROUND_STAGES,
   BOSS_BACKGROUND_STAGE,
+  voyageScenes,
   isImageReady,
+  prioritizeImage,
+  battleFrames,
+  enemyBattlePortraits,
+  enemyAttackSheets,
+  riftEnergyIcon,
+  tileArt,
 } from "../data/assets.js";
 import { getBackgroundStageForWave } from "./backgroundStages.js";
+import { crossingEnemy } from "../core/expedition.js";
+import { FORK_AFTER, getVoyageEnemy } from "../data/expeditions.js";
+
+export function prepareEncounterImages(state) {
+  const stage = getExpeditionStage(state.expedition, state.wave) || BACKGROUND_STAGES[0];
+  const region = state.expedition?.region || "egypt";
+  // Queue the second form early. It should not hold up the opening countdown.
+  const form = awakenedForm(state.enemyType?.id, 3);
+  if (form) {
+    prioritizeImage(enemyBattlePortraits[form]);
+    prioritizeImage(enemyAttackSheets[form + "16"]);
+  }
+  // Do not wait for distant waves at the countdown. Warm this region's
+  // portraits and attacks before unrelated pages from the rest of the book.
+  const run = state.expedition;
+  const chapter = run?.chapter;
+  if (chapter?.patrol && !run.daily) {
+    const portraits = [...chapter.patrol, chapter.secret, chapter.boss];
+    for (const id of portraits) {
+      prioritizeImage(enemyBattlePortraits[getVoyageEnemy(id)?.battleArt], 5);
+      prioritizeImage(enemyAttackSheets[id + "16"], 4);
+    }
+    const second = awakenedForm(chapter.boss, 3);
+    prioritizeImage(enemyBattlePortraits[second], 4);
+    prioritizeImage(enemyAttackSheets[second + "16"], 4);
+    for (const suffix of ["Road", "Vault", "Throne"]) prioritizeImage(voyageScenes[region + suffix], 4);
+    if (region === "maya" || region === "atlantis") {
+      const roads = region === "maya" ? ["court", "quillRoad", "cenote"] : ["coil", "orcaRoad", "lagoon"];
+      roads.forEach(id => prioritizeImage(voyageScenes[id], 4));
+    }
+  }
+  const images = [
+    stage.image, enemyBattlePortraits[state.enemyType?.battleArt], battleFrames[region],
+    battleFrames.board, battleFrames.ally, battleFrames.foe, riftEnergyIcon, ...Object.values(tileArt),
+  ];
+  return images.map(image => prioritizeImage(image, 20)).filter(Boolean);
+}
 
 export function drawBattleBackground({
   ctx,
   width,
   height,
   wave,
+  expedition,
   normalEnemyCount,
   normalEnemyCyclesBeforeBoss,
   drawImageCover,
   roundedRect,
 } = {}) {
-  const stage = getBackgroundStageForWave(wave || 1, {
+  const stage = getExpeditionStage(expedition, wave) || getBackgroundStageForWave(wave || 1, {
     normalEnemyCount,
     normalEnemyCyclesBeforeBoss,
     backgroundStages: BACKGROUND_STAGES,
@@ -24,12 +71,34 @@ export function drawBattleBackground({
   const image = getStageBackgroundImage(stage);
   if (image) {
     const usingFallback = image !== stage.image;
-    drawImageCover(image, 0, 0, width, height);
+    drawDistantScene(ctx, image, width, height, expedition?.region || "egypt", drawImageCover);
     drawBackgroundTreatment(ctx, width, height, stage, usingFallback);
     return;
   }
 
   drawProceduralBackground({ ctx, width, height, roundedRect });
+}
+
+const roadArt = {
+  ray: voyageScenes.orcaRoad, thorn: voyageScenes.lagoon,
+  macaw: voyageScenes.quillRoad, sentinel: voyageScenes.cenote,
+};
+
+function getExpeditionStage(run, wave) {
+  if (!run) return null;
+  const secret = run.stage === "secret";
+  if (run.region === "egypt" && !secret && run.stage !== "boss") return null;
+  const throne = run.stage === "boss" && voyageScenes[run.region + "Throne"];
+  const place = run.region === "egypt" ? BOSS_BACKGROUND_STAGE.image : voyageScenes[run.region];
+  const crossing = run.stage === "crossing";
+  const road = voyageScenes[run.region + "Road"];
+  const midway = run.region === "maya" ? voyageScenes.court : voyageScenes.coil;
+  const passage = crossing && (road || (wave > FORK_AFTER + 2 ? midway : roadArt[crossingEnemy(run)]));
+  return {
+    ...BOSS_BACKGROUND_STAGE,
+    image: secret ? (voyageScenes[run.region + "Vault"] || voyageScenes.vault) : (throne || passage || place),
+    fallback: place, dim: 0.17, tint: null, vignette: 0.46,
+  };
 }
 
 function getStageBackgroundImage(stage) {

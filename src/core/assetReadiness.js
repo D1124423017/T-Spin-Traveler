@@ -9,7 +9,7 @@ export function getAssetLoadingSummary(assetApi = globalThis?.TST_ASSETS) {
     loading: counts.loading || 0,
     error: counts.error || 0,
     loaded: counts.loaded || 0,
-    total: summary?.images?.length || 0,
+    total: Math.max(0, (summary?.images?.length || 0) - (counts.deferred || 0)),
   };
 }
 

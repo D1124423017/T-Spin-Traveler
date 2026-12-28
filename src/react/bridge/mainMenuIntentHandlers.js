@@ -25,6 +25,7 @@ export function createReactMainMenuIntentHandlers({
   resetGame = () => false,
   setGameMode = () => false,
   startStoryScene = () => false,
+  openVoyage,
   state = {},
   unlockAudio = () => {},
 } = {}) {
@@ -55,7 +56,8 @@ export function createReactMainMenuIntentHandlers({
         resetGame("endless");
         return true;
       case "mainStage":
-        startStoryScene("prologue", "storyEgypt");
+        if (openVoyage) openVoyage();
+        else startStoryScene("prologue", "storyEgypt");
         return true;
       case "equipment":
         openEquipmentScreen();

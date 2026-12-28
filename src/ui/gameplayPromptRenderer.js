@@ -60,7 +60,7 @@ export function createGameplayPromptRenderer({
       height / 2,
       620,
     );
-    gradient.addColorStop(0, `rgba(48, 34, 70, ${Math.min(0.16, baseAlpha * 0.16)})`);
+    gradient.addColorStop(0, `rgba(23, 42, 53, ${Math.min(0.16, baseAlpha * 0.16)})`);
     gradient.addColorStop(0.62, `rgba(0, 0, 0, ${Math.min(0.34, baseAlpha * 0.36)})`);
     gradient.addColorStop(1, `rgba(0, 0, 0, ${Math.min(0.68, baseAlpha * 0.74)})`);
     ctx.fillStyle = gradient;
@@ -132,6 +132,7 @@ export function createGameplayPromptRenderer({
   }
 
   function drawFirstWaveCombatHint() {
+    if (state.expedition) return;
     if (state.mode !== "playing" || isBattleCountdownActive() || state.firstWaveHintMs <= 0) return;
     const progress = 1 - state.firstWaveHintMs / firstWaveHintMs;
     const fadeIn = clamp(progress / (firstWaveHintFadeMs / firstWaveHintMs), 0, 1);
@@ -148,7 +149,7 @@ export function createGameplayPromptRenderer({
 
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.shadowColor = "rgba(126, 231, 255, 0.24)";
+    ctx.shadowColor = "rgba(234, 193, 119, 0.24)";
     ctx.shadowBlur = 18;
     ctx.fillStyle = "rgba(3, 5, 10, 0.68)";
     roundedRect(x, y, w, h, 11, true, false);
@@ -156,9 +157,9 @@ export function createGameplayPromptRenderer({
     ctx.strokeStyle = "rgba(183, 146, 255, 0.34)";
     ctx.lineWidth = 1.4;
     roundedRect(x, y, w, h, 11, false, true);
-    ctx.fillStyle = "rgba(126, 231, 255, 0.12)";
+    ctx.fillStyle = "rgba(234, 193, 119, 0.12)";
     roundedRect(x + 10, y + 10, 20, 20, 6, true, false);
-    ctx.strokeStyle = "rgba(126, 231, 255, 0.34)";
+    ctx.strokeStyle = "rgba(234, 193, 119, 0.34)";
     roundedRect(x + 10, y + 10, 20, 20, 6, false, true);
     ctx.fillStyle = "#8fe8dc";
     ctx.textAlign = "center";

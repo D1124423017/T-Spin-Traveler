@@ -22,7 +22,8 @@ export function createEquipmentSpinMotion({
   const presentation = getEquipmentWheelPresentation(wheelLevel);
   const segments = buildEquipmentWheelSegments(wheelLevel);
   const matches = segments.filter((segment) => segment.rarity === rarity);
-  const target = matches[Math.floor((Number(random()) || 0) * matches.length)] || segments[0];
+  const roll = Math.max(0, Math.min(1, Number(random()) || 0));
+  const target = matches[Math.min(matches.length - 1, Math.floor(roll * matches.length))] || segments[0];
   const targetRotation = getEquipmentWheelTargetRotation(
     target.index,
     EQUIPMENT_WHEEL_SEGMENT_COUNT,

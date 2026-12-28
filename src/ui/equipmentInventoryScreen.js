@@ -1,8 +1,11 @@
 import {
   EQUIPMENT_FILTER_ORDER,
+  EQUIPMENT_STYLES,
+  getEquipmentById,
   EQUIPMENT_ITEMS,
   EQUIPMENT_SLOT_ORDER,
   getEquipmentRarityStyle,
+  getEquipmentStyle,
 } from "../data/equipment.js";
 import {
   getOwnedEquipmentForFilter,
@@ -97,6 +100,10 @@ export function createEquipmentInventoryScreenRenderer({
     ctx.lineTo(layout.title.x + 560, layout.title.y + 68);
     ctx.stroke();
     ctx.restore();
+    const style = getEquipmentStyle(state.metaProgress?.equipment?.styleId);
+    const button = layout.styleButton;
+    const title = style ? fmt("style.button", { name: t(style.nameKey) }) : t("style.title");
+    drawMenuButton(button.x, button.y, button.w, button.h, title, "B", "primary");
     const back = layout.backButton;
     drawMenuButton(back.x, back.y, back.w, back.h, t("backToMenu"), "Esc");
   }
@@ -116,7 +123,7 @@ export function createEquipmentInventoryScreenRenderer({
     stageGradient.addColorStop(1, "rgba(3, 6, 15, 0.7)");
     ctx.fillStyle = stageGradient;
     roundedRect(rect.x + 7, rect.y + 7, rect.w - 14, rect.h - 14, 14, true, false);
-    ctx.strokeStyle = "rgba(201, 161, 255, 0.22)";
+    ctx.strokeStyle = "rgba(231, 191, 129, .59)";
     ctx.lineWidth = 1;
     roundedRect(rect.x + 12, rect.y + 12, rect.w - 24, rect.h - 24, 12, false, true);
     ctx.restore();
@@ -276,14 +283,14 @@ export function createEquipmentInventoryScreenRenderer({
       const hovered = pointIn(rect);
       ctx.save();
       ctx.fillStyle = active
-        ? "rgba(122, 81, 220, 0.34)"
+        ? "rgba(147, 43, 34, 0.92)"
         : hovered
-          ? "rgba(76, 113, 176, 0.2)"
-          : "rgba(7, 10, 20, 0.44)";
+          ? "rgba(112, 55, 33, 0.9)"
+          : "rgba(8, 23, 38, .89)";
       roundedRect(rect.x, rect.y, rect.w, rect.h, 7, true, false);
       ctx.strokeStyle = active
-        ? "rgba(202, 164, 255, 0.86)"
-        : "rgba(145, 178, 232, 0.24)";
+        ? "rgba(245, 201, 131, .95)"
+        : "rgba(238, 202, 155, .5)";
       ctx.lineWidth = active ? 1.8 : 1;
       roundedRect(rect.x, rect.y, rect.w, rect.h, 7, false, true);
       fitLabel(
@@ -334,6 +341,21 @@ export function createEquipmentInventoryScreenRenderer({
         "rgba(231,238,255,0.58)",
         13,
       );
+      if (!equipment.ownedEquipment?.length) {
+        wrapText(t("style.emptyHint"), rect.x + 18, rect.y + 117, rect.w - 36, 22, "#f8ce82", 15);
+        EQUIPMENT_STYLES.forEach((style, i) => {
+          const x = rect.x + 18 + (rect.w - 36) * i / EQUIPMENT_STYLES.length;
+          const w = (rect.w - 36) / EQUIPMENT_STYLES.length;
+          const icon = equipmentIcons[getEquipmentById(style.art).iconAssetKey];
+          if (isImageReady(icon)) drawImageContain(icon, x + w / 2 - 43, rect.y + 161, 86, 86);
+          ctx.save();
+          ctx.textAlign = "center";
+          fitLabel(t(style.nameKey), x + w / 2, rect.y + 273, w - 12, 18, style.color, 13, "900");
+          const note = equipment.styleId === style.id ? t("style.active") : t("style." + style.id + ".role");
+          fitLabel(note, x + w / 2, rect.y + 299, w - 12, 14, "#ece2c6", 11, "700");
+          ctx.restore();
+        });
+      }
       return;
     }
     const equippedIds = new Set(Object.values(equipment.equipped || {}).filter(Boolean));
@@ -568,13 +590,14 @@ export function createEquipmentInventoryScreenRenderer({
         true,
       );
     }
+    drawCard(layout.controlsHint.x, layout.controlsHint.y - 13, layout.controlsHint.w, 36);
     fitLabel(
       t("equipmentInventoryControlsHint"),
-      layout.controlsHint.x,
-      layout.controlsHint.y,
-      layout.controlsHint.w,
-      11,
-      "rgba(225,232,255,0.68)",
+      layout.controlsHint.x + 18,
+      layout.controlsHint.y + 9,
+      layout.controlsHint.w - 36,
+      14,
+      "#e3d5b8",
       9,
       "800",
     );

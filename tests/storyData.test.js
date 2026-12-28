@@ -68,7 +68,8 @@ describe("story data", () => {
 
       expect(storyProloguePanels[key]).toBeTruthy();
       expect(record, `${assetId} should be registered`).toBeTruthy();
-      expect(record.path).toMatch(/^assets\/images\/story\/prologue\/prologue-panel-\d\d-/);
+      expect(record.path).toBe(`assets/images/engraved/story/panel-${String(index).padStart(2, "0")}.png`);
+      expect(record.source).toMatch(/^assets\/images\/story\/prologue\/prologue-panel-\d\d-/);
       expect(readPngInfo(record.path)).toEqual({ width: 1920, height: 1080, colorType: 6 });
     }
   });
@@ -107,8 +108,10 @@ describe("story data", () => {
 
       expect(storyComicUiAssets[asset.key]).toBeTruthy();
       expect(record, `${asset.id} should be registered`).toBeTruthy();
-      expect(record.path).toBe(asset.path);
-      expect(readPngInfo(record.path)).toEqual(asset.info);
+      expect(record.source).toBe(asset.path);
+      expect(record.path).toBe(`assets/images/engraved/ui/${asset.id}.png`);
+      expect(readPngInfo(record.source)).toEqual(asset.info);
+      expect(readPngInfo(record.path).colorType).toBe(6);
     }
     expect(records.get("story-ui-corner-ornament")).toBeUndefined();
     expect(storyComicUiAssets.cornerOrnament).toBeUndefined();
@@ -120,7 +123,7 @@ describe("story data", () => {
     const panel12 = scene.panels[11];
 
     expect(panel08.imageAssetKey).toBe("story-prologue-panel-08");
-    expect(ASSET_REGISTRY.images.find((record) => record.id === panel08.imageAssetKey)?.path)
+    expect(ASSET_REGISTRY.images.find((record) => record.id === panel08.imageAssetKey)?.source)
       .toBe("assets/images/story/prologue/prologue-panel-08-sent-to-rift-mine.png");
     expect(panel08.dialogueKey).toBe("story.prologue.panel08.king");
     expect(panel12.narrationKey).toBe("story.prologue.panel12.narration");
@@ -137,7 +140,7 @@ describe("story data", () => {
 
     expect(panel13.imageAssetKey).toBe("story-prologue-panel-13");
     expect(panel13.narrationKey).toBe("story.prologue.panel13.narration");
-    expect(ASSET_REGISTRY.images.find((record) => record.id === panel13.imageAssetKey)?.path)
+    expect(ASSET_REGISTRY.images.find((record) => record.id === panel13.imageAssetKey)?.source)
       .toBe("assets/images/story/prologue/prologue-panel-13-falls-into-egypt-ruins.png");
     expect(translations.zh[panel13.narrationKey]).toContain("陌生神殿");
     expect(translations.en[panel13.narrationKey]).toContain("strange temple");

@@ -7,6 +7,10 @@ import {
 } from "../src/react/bridge/gameStateSnapshot.js";
 import { createReactGameplayHudController } from "../src/react/gameplayHudController.js";
 import { translations } from "../src/data/i18n.js";
+import { createBattleBoardRenderer } from "../src/render/battleBoardRenderer.js";
+import {
+  createHudLayout, getUltimateTimerRatio, getUltimateCountdownSeconds, shouldShowUltimateCountdownWarning,
+} from "../src/ui/hudLayout.js";
 
 const root = path.resolve(import.meta.dirname, "..");
 
@@ -270,10 +274,36 @@ describe("React gameplay HUD presentation", () => {
     expect(source).not.toContain("drawPlayerRelicProgress: battleHudRenderer.drawPlayerRelicProgress");
   });
 
-  it("keeps the Canvas board-bottom 4-wide countdown as the active timer authority", () => {
-    const source = fs.readFileSync(path.join(root, "src/render/battleBoardRenderer.js"), "utf8");
-    expect(source).toContain("function drawUltimateCountdownBar()");
-    expect(source).toContain("const secondsText = `${getUltimateCountdownSeconds(remaining)}s`;");
-    expect(source).toContain("ctx.fillText(\"4-WIDE\"");
+  it("renders a single Canvas countdown on the unused side of the four-wide board", () => {
+    const well = { start: 3, end: 7, width: 4 };
+    const layout = { boardX: 476, boardY: 72, tile: 29, rows: 20, cols: 10, well };
+    const uiLayout = createHudLayout(layout);
+    const state = {
+      mode: "playing", lineFlash: [], active: null, board: Array.from({ length: 20 }, () => Array(10)),
+      ultimateActive: false, ultimateTimer: 15000,
+    };
+    const ctx = {
+      translate: vi.fn(), fillText: vi.fn(), fillRect: vi.fn(), save: vi.fn(), restore: vi.fn(),
+      beginPath: vi.fn(), rect: vi.fn(), clip: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), stroke: vi.fn(),
+    };
+    const { drawBoard } = createBattleBoardRenderer({
+      ...layout, state, ctx, uiLayout, tileSize: layout.tile, hiddenRows: 0, ultimateDurationMs: 15000,
+      roundedRect: vi.fn(), canvasFont: vi.fn(), getUltimateWellRange: () => well,
+      getUltimateTimerRatio, getUltimateCountdownSeconds, shouldShowUltimateCountdownWarning,
+    });
+    drawBoard();
+    expect(ctx.fillText).not.toHaveBeenCalled();
+    state.ultimateActive = true;
+    for (const [ms, label] of [[15000, "15s"], [3000, "3s"], [60, "1s"]]) {
+      state.ultimateTimer = ms;
+      ctx.fillText.mockClear();
+      drawBoard();
+      const [x, y] = ctx.translate.mock.lastCall;
+      expect(x).toBeGreaterThan(layout.boardX + well.end * layout.tile);
+      expect(x + uiLayout.ultimateMeter.w).toBeLessThan(layout.boardX + layout.cols * layout.tile);
+      expect(y + uiLayout.ultimateMeter.h).toBeLessThan(layout.boardY + layout.rows * layout.tile);
+      expect(ctx.fillText.mock.calls.map(([text]) => text)).toEqual(["4-WIDE", label]);
+      expect(ctx.fillRect.mock.lastCall[2]).toBeCloseTo((uiLayout.ultimateMeter.w - 18) * ms / 15000);
+    }
   });
 });

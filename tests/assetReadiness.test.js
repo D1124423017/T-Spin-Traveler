@@ -21,6 +21,11 @@ describe("asset readiness helpers", () => {
     });
   });
 
+  it("counts only requested images for the loading meter", () => {
+    const getSummary = () => ({ images: Array(10), counts: { loaded: 2, loading: 1, deferred: 7 } });
+    expect(getAssetLoadingSummary({ getSummary })).toEqual({ loaded: 2, loading: 1, error: 0, total: 3 });
+  });
+
   it("handles missing asset api", () => {
     expect(getAssetLoadingSummary(null)).toEqual({
       loading: 0,

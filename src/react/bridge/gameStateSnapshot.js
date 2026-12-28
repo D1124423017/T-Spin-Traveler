@@ -201,6 +201,7 @@ export function createReactMainMenuSnapshot({
     buttonFrames: {
       primary: normalizeText(buttonFrames.primary),
       secondary: normalizeText(buttonFrames.secondary),
+      ...(buttonFrames.logo ? { logo: normalizeText(buttonFrames.logo) } : {}),
     },
     selectedAction,
     selectedIndex,
@@ -285,7 +286,10 @@ export function createReactGameplayHudSnapshot({
         ? formatViewText({ format, key: "gameplayHudFourWideActiveBadge", translate })
         : `${ultimateCurrent} / ${ultimateTarget}`,
     },
-    upgrade: {
+    upgrade: state.expedition?.daily ? {
+      current: 0, detail: translate("voy.noDraft"), ratio: 0, ready: false, remaining: 0,
+      target: 1, title: translate("voy.breaks"), value: String(state.wardBreaks || 0),
+    } : {
       current: upgradeCurrent,
       detail: upgradeReady
         ? formatViewText({ format, key: "gameplayHudUpgradeReady", translate })

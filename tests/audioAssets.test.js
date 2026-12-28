@@ -75,7 +75,29 @@ const EXPECTED_SFX = [
   "sfx_ui_confirm_01.wav",
   "sfx_ui_cancel_01.wav",
   "sfx_loading_complete_01.wav",
-].map((filename) => `assets/audio/sfx/${filename}`);
+  "sfx_sand_vow.wav",
+  "sfx_abyss_vow.wav",
+  "sfx_eclipse_vow.wav",
+  "sfx_dealer_vow.wav",
+  "sfx_sluice_pull.wav",
+  "sfx_sluice_burst.wav",
+  "sfx_rank_strike.wav",
+  "sfx_flank_cut.wav",
+  "sfx_reef_call.wav",
+  "sfx_reef_swell.wav",
+  "sfx_orbit_lock.wav",
+  "sfx_orbit_shear.wav",
+  "sfx_phase_change.wav",
+  "sfx_signal.wav",
+  "sfx_parry.wav",
+  "sfx_undertow.wav",
+  "sfx_discharge.wav",
+  "sfx_whistle.wav",
+  "sfx_rubble.wav",
+  "sfx_countdown_tick.wav",
+  "sfx_countdown_go.wav",
+  "sfx_warning_pulse.wav",
+].map((filename) => `assets/audio/engraved/${filename}`);
 
 function getRegisteredAudioPaths() {
   const assetsSource = fs.readFileSync(path.join(projectRoot, "src/data/assets.js"), "utf8");
@@ -123,7 +145,14 @@ describe("formal audio assets", () => {
       expect(info.sampleRate).toBeGreaterThanOrEqual(22050);
       expect(info.bitsPerSample).toBe(16);
       if (assetPath.includes("/bgm/")) expect(info.seconds).toBeGreaterThanOrEqual(assetPath.includes("upgrade") ? 20 : 45);
-      if (assetPath.includes("/sfx/")) expect(info.seconds).toBeLessThanOrEqual(1.1);
+      if (assetPath.includes("/engraved/")) {
+        expect(info.channels).toBe(1);
+        expect(info.sampleRate).toBe(32000);
+        expect(info.seconds).toBeLessThanOrEqual(2);
+        if (/block_move|block_rotate|soft_drop|hard_drop|block_lock/.test(assetPath)) {
+          expect(info.seconds).toBeLessThanOrEqual(0.15);
+        }
+      }
     }
   });
 
@@ -131,6 +160,7 @@ describe("formal audio assets", () => {
     expect(TEMPORARY_GLOBAL_BGM).toHaveLength(6);
     expect(EXPECTED_BGM).toHaveLength(6);
     expect(EXPECTED_JINGLES).toHaveLength(3);
-    expect(EXPECTED_SFX).toHaveLength(53);
+    expect(EXPECTED_SFX).toHaveLength(75);
+    expect(new Set(getRegisteredAudioPaths()).size).toBe(84);
   });
 });

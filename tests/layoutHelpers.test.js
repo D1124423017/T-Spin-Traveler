@@ -94,12 +94,26 @@ describe("draw utility helpers", () => {
 });
 
 describe("HUD and card layout helpers", () => {
-  it("creates the same board-dependent HUD layout values", () => {
+  it("keeps the timer off the four-wide well and key guide", () => {
     const layout = createHudLayout({ boardX: 476, boardY: 72, cols: 10, rows: 20, tile: 29 });
 
     expect(layout.boardFrame).toEqual({ x: 458, y: 54, w: 326, h: 616 });
-    expect(layout.ultimateMeter).toEqual({ x: 0, y: 590, w: 290, h: 30 });
+    expect(layout.ultimateMeter).toEqual({ x: 212, y: 73, w: 69, h: 86 });
     expect(getMainMenuButtonRects(layout.menu).settings).toEqual({ x: 838, y: 494, w: 322, h: 44 });
+  });
+
+  it("uses the wider inactive strip for every well position", () => {
+    for (let start = 0; start <= 6; start += 1) {
+      const end = start + 4;
+      const { ultimateMeter: meter } = createHudLayout({
+        boardX: 476, boardY: 72, cols: 10, rows: 20, tile: 29, well: { start, end },
+      });
+      expect(meter.x >= end * 29 + 9 || meter.x + meter.w <= start * 29 - 9).toBe(true);
+      expect(meter.x).toBeGreaterThanOrEqual(9);
+      expect(meter.x + meter.w).toBeLessThanOrEqual(290 - 9);
+      expect(meter.w).toBeGreaterThanOrEqual(69);
+      expect(meter.y + meter.h).toBeLessThan(580);
+    }
   });
 
   it("calculates ultimate timer display state", () => {
@@ -153,23 +167,23 @@ describe("HUD and card layout helpers", () => {
     expect(draftLayout.buildRail).toBeUndefined();
     expect(draftLayout.detail).toBeUndefined();
     expect(draftLayout.safeHint).toBeUndefined();
-    expect(draftLayout.title).toEqual({ x: 260, y: 180, w: 530, size: 36 });
-    expect(draftLayout.bondSummary).toEqual({ x: 684, y: 174 });
-    expect(draftLayout.buildButton).toEqual({ x: 942, y: 170, w: 150, h: 36 });
+    expect(draftLayout.title).toEqual({ x: 260, y: 166, w: 395, size: 32 });
+    expect(draftLayout.bondSummary).toEqual({ x: 684, y: 143 });
+    expect(draftLayout.buildButton).toEqual({ x: 942, y: 139, w: 150, h: 36 });
     expect(draftLayout.selectedDetail).toEqual({ x: 262, y: 562, w: 806, h: 90 });
     expect(getUpgradeDetailToggleRect()).toEqual({ x: 938, y: 589, w: 108, h: 36 });
     expect(draftLayout.help.y).toBeGreaterThan(draftLayout.panel.y + draftLayout.panel.h);
     expect(UPGRADE_CARD_ASSET_SIZE).toEqual({ w: 1024, h: 1536 });
     expect(UPGRADE_CARD_SAFE_ZONES.desc).toEqual({ x: 120, y: 1160, w: 784, h: 110 });
-    expect(UPGRADE_CARD_SAFE_ZONES.portrait).toEqual({ x: 120, y: 70, w: 784, h: 430 });
+    expect(UPGRADE_CARD_SAFE_ZONES.portrait).toEqual({ x: 280, y: 212, w: 464, h: 464 });
     expect(getUpgradeCardRect(0)).toEqual({ x: 271, y: 200, w: 240, h: 360 });
     expect(card).toEqual({ x: 819, y: 200, w: 240, h: 360 });
     expect(cardLayout.portrait.y).toBeLessThan(cardLayout.title.y);
-    expect(cardLayout.trait).toEqual({ x: 847, y: 509, w: 184, h: 34 });
+    expect(cardLayout.trait).toEqual({ x: 847, y: 499, w: 184, h: 26 });
     expect(cardLayout.panels.title).toBeUndefined();
     expect(cardLayout.panels.trait).toBeUndefined();
     expect(cardLayout.panels.tags).toEqual({ x: 848, y: 395, w: 183, h: 28 });
-    expect(cardLayout.panels.desc).toEqual({ x: 847, y: 436, w: 185, h: 45 });
+    expect(cardLayout.panels.desc).toEqual({ x: 847, y: 427, w: 185, h: 39 });
     expect(cardLayout.icon).toBeUndefined();
     expect(specialCardLayout.title.y).toBeGreaterThan(cardLayout.title.y);
     expect(specialCardLayout.trait.y).toBeGreaterThan(specialCardLayout.tags.y);

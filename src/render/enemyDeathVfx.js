@@ -26,8 +26,8 @@ export const ENEMY_DEATH_TRANSITION = Object.freeze({
 export const ENEMY_DEATH_ANIMATION = Object.freeze({
   id: "enemy-death",
   image: enemyDeathSheet,
-  columns: 4,
-  rows: 4,
+  columns: 3,
+  rows: 3,
   frames: FRAMES_16,
   frameMs: 68,
   timing: ENEMY_DEATH_TIMING,

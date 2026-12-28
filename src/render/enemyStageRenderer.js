@@ -1,4 +1,6 @@
+import { awakenedForm } from "../data/bossForms.js";
 import { hexToRgba } from "./drawUtils.js";
+import { recoilDistance } from "./battleDepth.js";
 
 export function createEnemyStageRenderer({
   ctx,
@@ -29,6 +31,16 @@ export function createEnemyStageRenderer({
   t,
   now = () => performance.now(),
 } = {}) {
+  function bodyBox(enemy, striking) {
+    // The die-cut portraits and hand-drawn windups share the same foot line.
+    // Give the windup room to extend an arm, blade or wing, including its gutter.
+    const size = Math.min(336, Math.max(enemy.artDraw?.w || 266, enemy.artDraw?.h || 266));
+    const side = size * (striking ? 1.14 : 1);
+    return { x: -side / 2, y: -side, w: side, h: side };
+  }
+
+  let lastHit = 0;
+  let struckAt = -Infinity;
   function drawEnemy() {
     const hit = state.enemyHit > 0;
     const hitIntensity = state.enemyHitIntensity || (hit ? 0.8 : 0);
@@ -38,30 +50,13 @@ export function createEnemyStageRenderer({
     const pad = uiLayout.panelPadding;
     const left = panel.x + pad;
     const innerW = panel.w - pad * 2;
-    drawHpBar(
-      left,
-      panel.y + 84,
-      innerW,
-      20,
-      Math.round(state.enemyHpDisplay),
-      state.enemyMaxHp,
-      hit ? "#fff2ad" : "#75e298",
-      t("hp"),
-      {
-        textValue: state.enemyHp,
-        trailValue: state.enemyHpTrail,
-        trailColor: "rgba(255, 119, 130, 0.38)",
-      },
-    );
-    if (enemy.id === "king") enemyPanelRenderer.drawBossPhaseBar(left, panel.y + 112);
-    const intentY = panel.y + (enemy.id === "king" ? 130 : 118);
-    const intent = enemyPanelRenderer.getEnemyIntent(enemy);
-    enemyPanelRenderer.drawEnemyIntent(left, intentY, intent, innerW);
-    enemyPanelRenderer.drawEnemyBehaviorChips(left, intentY + 96, enemy, innerW);
     ctx.save();
     const pose = characterBaselines.enemy;
     const artTuning = getDebugArtTuning({ enabled: debugHudEnabled });
-    const enemyScale = pose.scale * artTuning.enemyScale;
+    // Keep the portrait between the intent readout and the ground sigil.
+    const space = pose.groundY - (panel.y + panel.h) - 8;
+    const fit = Math.min(pose.scale, space / bodyBox(enemy, false).h);
+    const enemyScale = fit * artTuning.enemyScale;
     const centerX = stage.x + stage.w / 2 + pose.centerOffsetX;
     const anchorY = getBaselineAnchorY(pose.groundY, pose.localY, enemyScale);
     drawStageGlow(centerX, pose.groundY, pose.glowRadius, enemy.color);
@@ -71,14 +66,16 @@ export function createEnemyStageRenderer({
     drawCharacterShadow(0, pose.localY, pose.shadowW, enemy.color);
 
     ctx.save();
-    if (hit) {
-      const tremor = Math.sin(now() * 0.085) * 4.2 * hitIntensity;
-      const recoil = Math.cos(now() * 0.052) * 2.4 * hitIntensity;
-      ctx.translate(tremor, recoil);
+    if (state.enemyHit > lastHit) struckAt = now();
+    lastHit = state.enemyHit;
+    if (hit && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      const recoil = recoilDistance(now() - struckAt, hitIntensity);
+      ctx.translate(recoil, -Math.max(0, recoil) * .26);
     }
-    const pulse = 1 + Math.sin(now() * 0.006) * 0.018;
-    scaleAroundBaseline(pulse, pulse, pose.localY);
-    if (hit) scaleAroundBaseline(1.08, 0.92, pose.localY);
+    if (awakenedForm(enemy.id, state.bossEncounter?.phase) === "redCourt"
+        || ["ray", "eel", "macaw", "slime", "king", "mist", "wisp", "mirror", "keeper", "sentinel"].includes(enemy.id)) {
+      ctx.translate(0, -6 - 5 * Math.sin(now() * 0.0028));
+    }
     if (drawEnemyDeathTransitionFrame(enemy)) {
       // Keep the defeated enemy visible while the next enemy fades in.
     } else if (drawEnemyAttackAnimationFrame(enemy, hit)) {
@@ -92,10 +89,6 @@ export function createEnemyStageRenderer({
       ctx.shadowColor = hexToRgba(enemy.color, 0.55);
       ctx.shadowBlur = hit ? 34 : 22;
       ctx.filter = enemy.filter;
-      if (hit) {
-        ctx.globalCompositeOperation = "lighter";
-        ctx.globalAlpha = 0.88;
-      }
       const draw = alignDrawBoxToBaseline(
         { x: -122, y: -126, w: 244, h: 206 },
         characterBaselines.enemy.localY,
@@ -109,16 +102,37 @@ export function createEnemyStageRenderer({
     if (hit) drawEnemyHitFlash(enemy, hitIntensity);
     ctx.restore();
     ctx.restore();
+    // An attack frame can extend beyond the idle pose. Keep the readout on top.
+    drawHpBar(
+      left,
+      panel.y + 84,
+      innerW,
+      20,
+      Math.round(state.enemyHpDisplay),
+      state.enemyMaxHp,
+      hit ? "#fff2ad" : "#cd604d",
+      t("hp"),
+      {
+        textValue: state.enemyHp,
+        trailValue: state.enemyHpTrail,
+        trailColor: "rgba(255, 119, 130, 0.38)",
+      },
+    );
+    if (state.bossEncounter) enemyPanelRenderer.drawBossPhaseBar(left, panel.y + 123, innerW);
+    const intentY = panel.y + (state.bossEncounter ? 132 : 118);
+    const intent = enemyPanelRenderer.getEnemyIntent(enemy);
+    enemyPanelRenderer.drawEnemyIntent(left, intentY, intent, innerW);
+    enemyPanelRenderer.drawEnemyBehaviorChips(left, intentY + (state.bossEncounter ? 82 : 92), enemy, innerW);
   }
 
   function drawEnemyHitFlash(enemy, intensity = 1) {
     const alpha = Math.max(0, Math.min(1, state.enemyHit / 300));
     const strength = Math.min(1, alpha * (0.32 + intensity * 0.18));
     ctx.save();
-    ctx.globalCompositeOperation = "lighter";
-    ctx.shadowColor = "#ffffff";
-    ctx.shadowBlur = 22 + intensity * 16;
-    ctx.fillStyle = `rgba(255, 255, 255, ${0.18 * strength})`;
+    ctx.globalCompositeOperation = "screen";
+    ctx.shadowColor = enemy.color || "#ffe5ae";
+    ctx.shadowBlur = 7 + intensity * 4;
+    ctx.fillStyle = `rgba(255, 223, 158, ${0.09 * strength})`;
     ctx.beginPath();
     ctx.ellipse(0, -8, 118 + intensity * 16, 138 + intensity * 18, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -131,20 +145,21 @@ export function createEnemyStageRenderer({
   }
 
   function drawEnemyConceptArt(enemy, hit) {
-    const battlePortrait = enemyBattlePortraits[enemy.battleArt || enemy.id];
+    const form = enemy === state.enemyType && awakenedForm(enemy.id, state.bossEncounter?.phase);
+    const finalArt = form && enemyBattlePortraits[form];
+    const battlePortrait = finalArt && isImageReady(finalArt)
+      ? finalArt : enemyBattlePortraits[enemy.battleArt || enemy.id];
     if (!isImageReady(battlePortrait)) return false;
     const draw = alignDrawBoxToBaseline(
-      enemy.artDraw || { x: -130, y: -150, w: 260, h: 240 },
+      bodyBox(enemy, false),
       characterBaselines.enemy.localY,
     );
     ctx.save();
-    ctx.shadowColor = hexToRgba(enemy.color, hit ? 0.82 : 0.56);
-    ctx.shadowBlur = hit ? 36 : 22;
+    // Use the shadow as the rim light. Additive blending also brightens the paper inside the silhouette.
+    ctx.shadowColor = hit ? "rgba(255,231,170,.92)" : "rgba(2,6,17,.96)";
+    ctx.shadowOffsetY = hit ? 0 : 6;
+    ctx.shadowBlur = hit ? 13 : 10;
     ctx.filter = enemy.filter;
-    if (hit) {
-      ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = 0.88;
-    }
     drawImageContain(battlePortrait, draw.x, draw.y, draw.w, draw.h);
     ctx.restore();
     return true;
@@ -212,21 +227,21 @@ export function createEnemyStageRenderer({
     }
     const artTuning = getDebugArtTuning({ enabled: debugHudEnabled });
     const draw = alignDrawBoxToBaseline(
-      config.draw || enemy.artDraw || { x: -140, y: -150, w: 280, h: 240 },
+      bodyBox(enemy, true),
       characterBaselines.enemy.localY,
       {
         scale: artTuning.enemyAttackScale * (config.renderScale || 1),
-        bottomOffset: config.bottomOffset || 0,
+        bottomOffset: 8,
       },
     );
     ctx.save();
-    ctx.shadowColor = hexToRgba(enemy.color, hit ? 0.86 : 0.62);
-    ctx.shadowBlur = (hit ? 38 : 26) * (config.intensity || 1);
-    ctx.filter = config.noKeying ? "none" : enemy.filter;
-    if (hit) {
-      ctx.globalCompositeOperation = "lighter";
-      ctx.globalAlpha = 0.9;
+    ctx.shadowColor = hit ? "#ffefc1" : "rgba(6,15,24,.9)";
+    if (config.form === "inkJaguar") {
+      const lunge = Math.max(0, 1 - Math.abs(elapsed - config.hitTimeMs) / 320);
+      ctx.translate(-44 * lunge * lunge, 0);
     }
+    ctx.shadowBlur = (hit ? 13 : 8) * (config.intensity || 1);
+    ctx.filter = config.noKeying ? "none" : enemy.filter;
     if (config.image) {
       if (!isImageReady(config.image)) {
         ctx.restore();

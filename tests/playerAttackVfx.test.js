@@ -32,17 +32,17 @@ const EXPECTED_SCALES = Object.freeze({
 });
 
 const EXPECTED_RUNTIME_SHEETS = Object.freeze({
-  slash: "assets/images/characters/noa/noa_attack_line_clear_slash_16.png",
-  doubleSlash: "assets/images/characters/noa/noa_attack_line_clear_slash_16.png",
-  tripleSlash: "assets/images/characters/noa/noa_attack_line_clear_slash_16.png",
-  combo1: "assets/images/characters/noa/noa_attack_combo1_16.png",
-  combo2: "assets/images/characters/noa/noa_attack_combo2_16.png",
-  combo3: "assets/images/characters/noa/noa_attack_combo3_16.png",
-  combo: "assets/images/characters/noa/noa_attack_combo2_16.png",
-  tetris: "assets/images/characters/noa/noa_attack_tetris_16.png",
-  tspin: "assets/images/characters/noa/noa_attack_tspin_16.png",
-  b2b: "assets/images/characters/noa/noa_attack_b2b_16.png",
-  ultimate: "assets/images/characters/noa/noa_attack_ultimate_16.png",
+  slash: "assets/images/engraved/motion/noa_slash.png",
+  doubleSlash: "assets/images/engraved/motion/noa_double2.png",
+  tripleSlash: "assets/images/engraved/motion/noa_triple.png",
+  combo1: "assets/images/engraved/motion/noa_combo1.png",
+  combo2: "assets/images/engraved/motion/noa_combo2.png",
+  combo3: "assets/images/engraved/motion/noa_combo3.png",
+  combo: "assets/images/engraved/motion/noa_combo2.png",
+  tetris: "assets/images/engraved/motion/noa_quad2.png",
+  tspin: "assets/images/engraved/motion/noa_spin.png",
+  b2b: "assets/images/engraved/motion/noa_b2b.png",
+  ultimate: "assets/images/engraved/motion/noa_ultimate.png",
 });
 
 const EXPECTED_TIMING = Object.freeze({
@@ -62,6 +62,8 @@ describe("player attack VFX scale", () => {
   it("keeps existing clear events mapped to the new runtime attacks", () => {
     const scenarios = [
       { lines: 1, expectedPath: EXPECTED_RUNTIME_SHEETS.slash },
+      { lines: 2, expectedPath: EXPECTED_RUNTIME_SHEETS.doubleSlash },
+      { lines: 3, expectedPath: EXPECTED_RUNTIME_SHEETS.tripleSlash },
       { lines: 1, combo: 2, expectedPath: EXPECTED_RUNTIME_SHEETS.combo1 },
       { lines: 1, combo: 3, expectedPath: EXPECTED_RUNTIME_SHEETS.combo2 },
       { lines: 1, combo: 4, expectedPath: EXPECTED_RUNTIME_SHEETS.combo3 },
@@ -91,8 +93,8 @@ describe("player attack VFX scale", () => {
       const config = PLAYER_ATTACK_HERO_ANIMATIONS[kind];
 
       expect(getImageAssetRecord(config.image)?.path).toBe(expectedPath);
-      expect(config.columns).toBe(4);
-      expect(config.rows).toBe(4);
+      expect(config.columns).toBe(3);
+      expect(config.rows).toBe(3);
       expect(config.frames).toEqual(Array.from({ length: 16 }, (_, index) => index));
     }
   });
@@ -115,13 +117,14 @@ describe("player attack VFX scale", () => {
     for (const kind of runtimeKinds) {
       const config = PLAYER_ATTACK_HERO_ANIMATIONS[kind];
 
-      expect(config.draw).toEqual({ x: -320, y: -600, w: 640, h: 720 });
-      expect(config.bottomOffset).toBe(85);
+      expect(config.draw).toEqual({ x: -170, y: -340, w: 340, h: 340 });
+      expect(config.bottomOffset).toBe(8);
       expect(config.frameRects).toHaveLength(16);
-      expect(config.frameRects[0]).toEqual({ x: 0, y: 192, w: 512, h: 576 });
-      expect(config.frameRects[15]).toEqual({ x: 1536, y: 2496, w: 512, h: 576 });
-      expect(config.draw.w / config.frameRects[0].w).toBe(1.25);
-      expect(config.draw.h / config.frameRects[0].h).toBe(1.25);
+      expect(config.frameRects[0]).toEqual({ x: 0, y: 0, w: 448, h: 448 });
+      expect(config.frameRects[15]).toEqual({ x: 896, y: 896, w: 448, h: 448 });
+      const cels = config.frameRects.map(({x, y}) => (x + y * 3) / 448);
+      expect([...new Set(cels)]).toEqual([0,1,2,3,4,5,6,7,8]);
+      expect([4, 5]).toContain(cels[config.hitFrame ?? 8]);
     }
   });
 

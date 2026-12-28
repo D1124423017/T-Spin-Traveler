@@ -133,6 +133,11 @@ export function getDomOverlayDiagnostics() {
 export function loadGsap() {
   if (!hasDom()) return Promise.resolve(null);
   if (window.gsap) return Promise.resolve(window.gsap);
+  // Local builds use the bundled CSS feedback immediately, even while offline.
+  const origin = window.location;
+  if (origin?.protocol === "file:" || ["127.0.0.1", "localhost", "[::1]"].includes(origin?.hostname)) {
+    return Promise.resolve(null);
+  }
   if (gsapLoadPromise) return gsapLoadPromise;
 
   gsapLoadPromise = new Promise((resolve) => {

@@ -243,8 +243,8 @@ function drawCinematicLoadingHud(ctx, model, layout, {
   } = layout;
   const centerX = x + w / 2;
   const railGlow = ctx.createLinearGradient(barX, barY, barX + barW, barY);
-  railGlow.addColorStop(0, "rgba(126, 231, 255, 0.18)");
-  railGlow.addColorStop(0.48, "rgba(184, 141, 255, 0.26)");
+  railGlow.addColorStop(0, "rgba(247, 194, 109, 0.18)");
+  railGlow.addColorStop(0.48, "rgba(205, 95, 48, 0.26)");
   railGlow.addColorStop(1, "rgba(255, 240, 166, 0.16)");
 
   ctx.save();
@@ -263,7 +263,7 @@ function drawCinematicLoadingHud(ctx, model, layout, {
   ctx.save();
   ctx.shadowColor = completionProgress > 0
     ? "rgba(255, 240, 166, 0.46)"
-    : "rgba(126, 231, 255, 0.36)";
+    : "rgba(247, 194, 109, 0.36)";
   ctx.shadowBlur = 14 + pulse * 4;
   const frameFill = ctx.createLinearGradient(frameX, frameY, frameX, frameY + frameH);
   frameFill.addColorStop(0, "rgba(3, 5, 15, 0.58)");
@@ -274,9 +274,9 @@ function drawCinematicLoadingHud(ctx, model, layout, {
   ctx.shadowBlur = 0;
   const frameStroke = ctx.createLinearGradient(frameX, frameY, frameX + frameW, frameY);
   frameStroke.addColorStop(0, "rgba(255, 240, 166, 0.32)");
-  frameStroke.addColorStop(0.22, "rgba(126, 231, 255, 0.34)");
-  frameStroke.addColorStop(0.5, "rgba(184, 141, 255, 0.4)");
-  frameStroke.addColorStop(0.78, "rgba(126, 231, 255, 0.3)");
+  frameStroke.addColorStop(0.22, "rgba(247, 194, 109, 0.34)");
+  frameStroke.addColorStop(0.5, "rgba(205, 95, 48, 0.4)");
+  frameStroke.addColorStop(0.78, "rgba(247, 194, 109, 0.3)");
   frameStroke.addColorStop(1, "rgba(255, 240, 166, 0.32)");
   ctx.strokeStyle = frameStroke;
   ctx.lineWidth = 1.4;
@@ -299,12 +299,12 @@ function drawCinematicLoadingHud(ctx, model, layout, {
   roundedRect(barX, coreY, barW, coreH, coreH / 2, true, false);
   const fillW = Math.max(displayProgress > 0 ? coreH : 0, barW * displayProgress);
   const bar = ctx.createLinearGradient(barX, coreY, barX + barW, coreY);
-  bar.addColorStop(0, "#62f1ff");
-  bar.addColorStop(0.36, "#7e77ff");
-  bar.addColorStop(0.68, "#c49dff");
+  bar.addColorStop(0, "#c07132");
+  bar.addColorStop(0.36, "#f3bf6c");
+  bar.addColorStop(0.68, "#ffefd0");
   bar.addColorStop(1, "#fff0a6");
   ctx.globalAlpha = 0.82 + pulse * 0.16;
-  ctx.shadowColor = "rgba(126, 231, 255, 0.42)";
+  ctx.shadowColor = "rgba(247, 194, 109, 0.42)";
   ctx.shadowBlur = 10 + pulse * 6;
   ctx.fillStyle = bar;
   roundedRect(barX, coreY, fillW, coreH, coreH / 2, true, false);
@@ -322,11 +322,11 @@ function drawCinematicLoadingHud(ctx, model, layout, {
     drawShinyText(ctx, message, centerX, messageY, w - 220, shimmer + 0.28, {
       base: model.hasCriticalError ? "#ffb7bd" : "#f8f3cf",
       shine: "#fff0a6",
-      shadow: "rgba(184, 141, 255, 0.42)",
+      shadow: "rgba(205, 95, 48, 0.42)",
     });
   }
-  drawCornerGlyph(barX - 42, barY + barH / 2, completionProgress > 0 ? "#fff0a6" : "#d7c2ff");
-  drawCornerGlyph(barX + barW + 42, barY + barH / 2, completionProgress > 0 ? "#fff0a6" : "#d7c2ff");
+  drawCornerGlyph(barX - 42, barY + barH / 2, completionProgress > 0 ? "#fff0a6" : "#f6b465");
+  drawCornerGlyph(barX + barW + 42, barY + barH / 2, completionProgress > 0 ? "#fff0a6" : "#f6b465");
   ctx.restore();
 }
 
@@ -383,8 +383,8 @@ function drawLoadingAuroraBackdrop(ctx, width, height, now, pulse, orbit, {
     const cy = height * (0.18 + (i % 2) * 0.36) + Math.cos(orbit * 1.2 + i) * 34;
     const radius = Math.max(width, height) * (0.28 + i * 0.03);
     const glow = ctx.createRadialGradient(cx, cy, 12, cx, cy, radius);
-    glow.addColorStop(0, i % 2 ? "rgba(126, 231, 255, 0.13)" : "rgba(156, 95, 255, 0.16)");
-    glow.addColorStop(0.42, i % 2 ? "rgba(58, 105, 255, 0.05)" : "rgba(89, 38, 170, 0.07)");
+    glow.addColorStop(0, i % 2 ? "rgba(247, 194, 109, 0.13)" : "rgba(156, 95, 255, 0.16)");
+    glow.addColorStop(0.42, i % 2 ? "rgba(92, 170, 178, 0.05)" : "rgba(89, 38, 170, 0.07)");
     glow.addColorStop(1, "rgba(0,0,0,0)");
     ctx.globalAlpha = (0.72 + pulse * 0.12) * intensity;
     ctx.fillStyle = glow;
@@ -401,9 +401,9 @@ function drawRiftCorePulse(ctx, width, height, now, pulse, motion) {
   const cy = height * 0.51;
   const radius = Math.min(width, height) * (0.24 + corePulse * 0.035);
   const glow = ctx.createRadialGradient(cx, cy, 18, cx, cy, radius);
-  glow.addColorStop(0, `rgba(184, 141, 255, ${0.16 * intensity})`);
-  glow.addColorStop(0.26, `rgba(126, 231, 255, ${0.06 * intensity})`);
-  glow.addColorStop(0.62, `rgba(92, 45, 196, ${0.035 * intensity})`);
+  glow.addColorStop(0, `rgba(205, 95, 48, ${0.16 * intensity})`);
+  glow.addColorStop(0.26, `rgba(247, 194, 109, ${0.06 * intensity})`);
+  glow.addColorStop(0.62, `rgba(125, 72, 49, ${0.035 * intensity})`);
   glow.addColorStop(1, "rgba(0,0,0,0)");
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
@@ -426,7 +426,7 @@ function drawLoadingBackgroundParticles(ctx, width, height, now, pulse, motion) 
     const y = height * (0.84 - drift * 0.72) + Math.cos(now * 0.00024 + i * 1.7) * 10;
     const alpha = (0.08 + (i % 4) * 0.025 + pulse * 0.04) * intensity;
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = i % 3 === 0 ? "#7ef7ff" : i % 3 === 1 ? "#d7c2ff" : "#fff0a6";
+    ctx.fillStyle = i % 3 === 0 ? "#e2b869" : i % 3 === 1 ? "#f6b465" : "#fff0a6";
     ctx.fillRect(x, y, i % 6 === 0 ? 2.6 : 1.8, i % 6 === 0 ? 2.6 : 1.8);
   }
   ctx.restore();
@@ -436,7 +436,7 @@ function drawLoadingPercent(ctx, text, x, y, maxWidth, shimmer, canvasFont) {
   ctx.save();
   ctx.textAlign = "center";
   ctx.font = canvasFont("900", LOADING_PERCENT_TYPOGRAPHY.fontSize, text, true);
-  ctx.shadowColor = `rgba(126, 231, 255, ${LOADING_PERCENT_TYPOGRAPHY.shadowAlpha})`;
+  ctx.shadowColor = `rgba(247, 194, 109, ${LOADING_PERCENT_TYPOGRAPHY.shadowAlpha})`;
   ctx.shadowBlur = LOADING_PERCENT_TYPOGRAPHY.shadowBlur;
   ctx.lineWidth = LOADING_PERCENT_TYPOGRAPHY.strokeWidth;
   ctx.strokeStyle = "rgba(5, 6, 20, 0.78)";
@@ -444,9 +444,9 @@ function drawLoadingPercent(ctx, text, x, y, maxWidth, shimmer, canvasFont) {
   const width = Math.min(maxWidth, Math.max(104, ctx.measureText(text).width + 34));
   const sweep = x - width / 2 + ((shimmer % 1) * (width + 180)) - 90;
   const fill = ctx.createLinearGradient(sweep - 54, y - 34, sweep + 96, y + 8);
-  fill.addColorStop(0, "#d7c2ff");
+  fill.addColorStop(0, "#f6b465");
   fill.addColorStop(0.46, "#fff0a6");
-  fill.addColorStop(0.64, "#7ef7ff");
+  fill.addColorStop(0.64, "#e2b869");
   fill.addColorStop(1, "#f8f3cf");
   ctx.fillStyle = fill;
   ctx.fillText(text, x, y, maxWidth);
@@ -476,8 +476,8 @@ function drawLoadingRailScan(ctx, x, y, w, h, scan, roundedRect) {
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   const beam = ctx.createLinearGradient(sweepX, y, sweepX + 92, y + h);
-  beam.addColorStop(0, "rgba(126, 231, 255, 0)");
-  beam.addColorStop(0.5, "rgba(126, 231, 255, 0.12)");
+  beam.addColorStop(0, "rgba(247, 194, 109, 0)");
+  beam.addColorStop(0.5, "rgba(247, 194, 109, 0.12)");
   beam.addColorStop(1, "rgba(255, 240, 166, 0)");
   ctx.fillStyle = beam;
   roundedRect(x, y, w, h, 16, true, false);
@@ -490,8 +490,8 @@ function drawLoadingBarEnergyFlow(ctx, barX, barY, fillW, barH, scan, pulse, rou
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   const flow = ctx.createLinearGradient(sweepX - 46, barY, sweepX + 80, barY + barH);
-  flow.addColorStop(0, "rgba(126, 231, 255, 0)");
-  flow.addColorStop(0.38, `rgba(126, 231, 255, ${0.18 + pulse * 0.06})`);
+  flow.addColorStop(0, "rgba(247, 194, 109, 0)");
+  flow.addColorStop(0.38, `rgba(247, 194, 109, ${0.18 + pulse * 0.06})`);
   flow.addColorStop(0.62, `rgba(255, 240, 166, ${0.16 + pulse * 0.05})`);
   flow.addColorStop(1, "rgba(255, 240, 166, 0)");
   ctx.fillStyle = flow;
@@ -516,8 +516,8 @@ function drawCompletionLightSweep(ctx, width, height, progress) {
   const beam = ctx.createLinearGradient(sweepX - 120, 0, sweepX + 160, height);
   beam.addColorStop(0, "rgba(255, 240, 166, 0)");
   beam.addColorStop(0.45, "rgba(255, 240, 166, 0.16)");
-  beam.addColorStop(0.56, "rgba(126, 231, 255, 0.16)");
-  beam.addColorStop(1, "rgba(126, 231, 255, 0)");
+  beam.addColorStop(0.56, "rgba(247, 194, 109, 0.16)");
+  beam.addColorStop(1, "rgba(247, 194, 109, 0)");
   ctx.fillStyle = beam;
   ctx.fillRect(0, 0, width, height);
   ctx.restore();

@@ -2,6 +2,7 @@ import {
   isImageReady,
   specialUpgradeCardFrames,
   upgradeCardFrames,
+  upgradeIllustrations,
   upgradeTypeIcons,
 } from "../data/assets.js";
 import { RARITY } from "../data/upgrades.js";
@@ -35,6 +36,8 @@ export function createUpgradeCardRenderer({
     drawUpgradeTagPills,
   } = primitives;
 
+const chineseRarity = { common: "普通", rare: "稀有", relic: "遺物", legendary: "傳說" };
+
 function drawUpgradeChoiceCard({
   upgrade,
   card,
@@ -59,12 +62,21 @@ function drawUpgradeChoiceCard({
   drawUpgradeCardMotionAura(localCard, accent, motion);
   drawUpgradeCardFrame(localCard.x, localCard.y, localCard.w, localCard.h, accent, active, specialFrame);
   drawUpgradeCardReadabilityPanels(layout, accent, hovered || selected, textTheme);
+  const { portrait, title, badge } = layout;
+  const grade = state.language === "zh" ? chineseRarity[rarity.tier] : rarity.label;
+  drawRarityBadge(badge.x, badge.y, badge.w, badge.h, grade, accent);
+  drawUpgradePickHint(localCard.x + localCard.w - 62, badge.y, pickNumber);
+  drawUpgradeDetailTypeIcon(upgrade, portrait.x, portrait.y, portrait.w, accent);
+  ctx.save();
+  ctx.textAlign = "center";
+  fitLabel(upgradeName(upgrade), title.x, title.y, title.w, title.size, textTheme.titleColor, 11, "900");
+  ctx.restore();
   drawUpgradeTagPills(getUpgradeTags(upgrade), layout.tags.x, layout.tags.y, layout.tags.w, layout.tags.maxTags || 2, 0.92, textTheme);
-  drawUpgradeDivider(layout.divider.x, layout.divider.y, layout.divider.w, textTheme.dividerColor, hovered ? 0.6 : selected ? 0.52 : 0.32);
+  if (layoutVariant === "default") drawUpgradeDivider(layout.divider.x, layout.divider.y, layout.divider.w, textTheme.dividerColor, hovered ? 0.6 : selected ? 0.52 : 0.32);
   drawReadableUpgradeText(() => {
     drawLimitedWrapText(upgradeShortText(upgrade), layout.desc.x, layout.desc.y, layout.desc.w, layout.desc.lineH, textTheme.descColor, layout.desc.size, layout.desc.maxLines || 2, "900");
   }, textTheme.shadowBlur, textTheme.shadowColor, textTheme.shadowOffsetY);
-  drawUpgradePickHint(localCard.x + 16, localCard.y + localCard.h - 28, pickNumber, accent);
+  drawUpgradeTraitHint(upgrade, localCard, layoutVariant, textTheme);
   if (selected) drawUpgradeSelectionHighlight(localCard, accent);
   drawUpgradeConfirmBurst(localCard, accent, motion.confirmPulse || 0);
   ctx.restore();
@@ -73,14 +85,14 @@ function drawUpgradeChoiceCard({
 function drawUpgradeMotionTitle(text, titleLayout, now, revealGlow = 0) {
   const pulse = 0.5 + Math.sin(now * 0.006) * 0.5;
   ctx.save();
-  ctx.shadowColor = "#7ef7ff";
-  ctx.shadowBlur = 8 + revealGlow * 12 + pulse * 5;
+  ctx.shadowColor = "#caa054";
+  ctx.shadowBlur = 2 + revealGlow * 6 + pulse * 3;
   fitLabel(text, titleLayout.x, titleLayout.y, titleLayout.w, titleLayout.size, "#f5f1e6", 24, "900", true);
   ctx.shadowBlur = 0;
   ctx.globalAlpha = 0.18 + pulse * 0.16;
   fitLabel(text, titleLayout.x + 2, titleLayout.y, titleLayout.w, titleLayout.size, "#fff0a6", 24, "900", true);
   ctx.globalAlpha = 0.14 + revealGlow * 0.12;
-  ctx.fillStyle = "#7ef7ff";
+  ctx.fillStyle = "#e0b978";
   roundedRect(titleLayout.x, titleLayout.y + 11, Math.min(titleLayout.w, 228), 2, 1, true, false);
   ctx.restore();
 }
@@ -88,10 +100,10 @@ function drawUpgradeMotionTitle(text, titleLayout, now, revealGlow = 0) {
 function drawUpgradeMotionHint(text, helpLayout, now, revealGlow = 0) {
   const pulse = 0.5 + Math.sin(now * 0.005 + 1.3) * 0.5;
   ctx.save();
-  ctx.shadowColor = "#8f70ff";
+  ctx.shadowColor = "#21140c";
   ctx.shadowBlur = 6 + pulse * 5 + revealGlow * 8;
-  ctx.globalAlpha = 0.68 + pulse * 0.16;
-  fitLabel(text, helpLayout.x, helpLayout.y, helpLayout.w, helpLayout.size, "rgba(184, 202, 255, 0.9)", 10, "800");
+  ctx.globalAlpha = 0.9 + pulse * 0.1;
+  fitLabel(text, helpLayout.x, helpLayout.y, helpLayout.w, helpLayout.size, "#fff3d3", 10, "800");
   ctx.globalAlpha = 0.16 + pulse * 0.12;
   fitLabel(text, helpLayout.x + 1, helpLayout.y, helpLayout.w, helpLayout.size, "#fff0a6", 10, "800");
   ctx.restore();
@@ -252,7 +264,7 @@ function getUpgradeCardAccentVisual(upgrade, rarity) {
       color: "#dff7ff",
       border: "#f4e6b4",
       glow: "rgba(210, 247, 255, 0.56)",
-      badgeFill: "rgba(244, 230, 180, 0.26)",
+      badgeFill: "rgba(255, 236, 178, 0.96)",
       badgeText: "#3b3218",
       lineWidth: Math.max(2.6, rarity.lineWidth || 2),
     };
@@ -297,18 +309,20 @@ function drawRarityBadge(x, y, w, h, text, rarity) {
   ctx.strokeStyle = hexToRgba(rarity.border, 0.52);
   ctx.lineWidth = 1.4;
   roundedRect(x, y, w, h, 8, false, true);
-  fitLabel(text, x + 9, y + h / 2 + 4, w - 18, 10, rarity.badgeText, 8, "900", true);
+  ctx.textAlign = "center";
+  fitLabel(text, x + w / 2, y + h / 2 + 4, w - 8, 13, rarity.badgeText, 10, "900");
   ctx.restore();
 }
 
-function drawUpgradePickHint(x, y, number, rarity) {
+function drawUpgradePickHint(x, y, number) {
   ctx.save();
-  ctx.fillStyle = "rgba(4, 7, 12, 0.34)";
-  roundedRect(x, y, 22, 20, 6, true, false);
-  ctx.strokeStyle = hexToRgba(rarity.border, 0.28);
+  ctx.fillStyle = "#922715";
+  roundedRect(x, y, 25, 23, 4, true, false);
+  ctx.strokeStyle = "#ebc588";
   ctx.lineWidth = 1;
-  roundedRect(x, y, 22, 20, 6, false, true);
-  fitLabel(String(number), x + 7, y + 14, 10, 11, hexToRgba(rarity.badgeText, 0.72), 9, "800", true);
+  roundedRect(x, y, 25, 23, 4, false, true);
+  ctx.textAlign = "center";
+  fitLabel(String(number), x + 12.5, y + 17, 17, 16, "#fff6d9", 12, "900", true);
   ctx.restore();
 }
 
@@ -371,7 +385,7 @@ function getUpgradeCardTextTheme(upgrade, layoutVariant = "default", rarity = ge
   if (specialHint?.family?.key === "angel") {
     return {
       lightCard: true,
-      titleColor: "#2b2412",
+      titleColor: "#fff3bf",
       dividerColor: "#8b7430",
       shadowBlur: 2,
       shadowColor: "rgba(255, 252, 229, 0.92)",
@@ -488,6 +502,8 @@ const UPGRADE_DETAIL_ICON_BY_TAG = Object.freeze({
 });
 
 function getUpgradeDetailIconAsset(upgrade) {
+  const unique = upgradeIllustrations[upgrade?.id];
+  if (isImageReady(unique)) return unique;
   const tags = getUpgradeTags(upgrade);
   const tag = UPGRADE_DETAIL_ICON_TAG_PRIORITY.find((entry) => tags.includes(entry));
   return upgradeTypeIcons[UPGRADE_DETAIL_ICON_BY_TAG[tag]] || upgradeTypeIcons.rift;

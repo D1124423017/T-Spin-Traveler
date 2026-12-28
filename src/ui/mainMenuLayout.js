@@ -8,8 +8,8 @@ const MENU_ACTION_ORDER = [
   "guide",
   "settings",
 ];
-const MENU_BUTTON_CENTER_Y = [144, 229, 314, 399, 484, 569];
-const MENU_BUTTON_CENTER_X = [1030, 1018, 1004, 990, 974, 958];
+const MENU_BUTTON_CENTER_Y = [231, 295, 359, 423, 487, 551];
+const MENU_BUTTON_CENTER_X = MENU_ACTION_ORDER.map(() => 210);
 const MENU_BUTTON_IDLE_ROTATION = [0.004, -0.006, 0.005, -0.004, 0.006, -0.005];
 
 function clamp01(value) {
@@ -43,7 +43,7 @@ export function createMainMenuLayout({
   ]));
   const interactionRects = Object.fromEntries(MENU_ACTION_ORDER.map((id, index) => [
     id,
-    rect(748, MENU_BUTTON_CENTER_Y[index] - 40, 492, 80),
+    rect(38, MENU_BUTTON_CENTER_Y[index] - 32, 344, 64),
   ]));
   const buttonRotations = Object.fromEntries(MENU_ACTION_ORDER.map((id, index) => [
     id,
@@ -54,23 +54,23 @@ export function createMainMenuLayout({
     scale,
     offsetX,
     offsetY,
-    title: rect(52, 42, 444, 212),
+    title: rect(33, 22, 357, 168),
     hero: {
-      x: offsetX + 310 * scale,
-      y: offsetY + 590 * scale,
-      scale: 0.82 * scale,
+      x: offsetX + 1000 * scale,
+      y: offsetY + 436 * scale,
+      scale: 0.65 * scale,
     },
-    menu: rect(746, -8, 534, 736),
-    runeArc: rect(914, 66, 354, 566),
-    selectedDescription: rect(790, 618, 430, 52),
-    footer: rect(768, 680, 452, 30),
+    menu: rect(32, 194, 358, 393),
+    runeArc: rect(352, 84, 42, 42),
+    selectedDescription: rect(34, 579, 370, 78),
+    footer: rect(30, 672, 372, 30),
     buttonCenters,
     buttonRotations,
     buttonRects: interactionRects,
     interactionRects,
     buttonSizes: {
-      focus: { w: 400 * scale, h: 92 * scale },
-      idle: { w: 326 * scale, h: 54 * scale },
+      focus: { w: 339 * scale, h: 61 * scale },
+      idle: { w: 316 * scale, h: 52 * scale },
     },
     textSizes: {
       descriptionTitle: 14 * scale,

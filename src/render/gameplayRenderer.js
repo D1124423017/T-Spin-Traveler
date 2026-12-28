@@ -33,9 +33,18 @@ export function drawGameplayFrame({
   resetCanvasFrame(ctx, width, height);
   ctx.save();
   try {
-    const jitter = state.shake ? Math.sin(now * 0.06) * state.shake : 0;
-    ctx.translate(jitter, 0);
-    drawBackground();
+    // The board is the reticle. Give only the scenery a little impact drift.
+    ctx.save();
+    try {
+      if (state.shake && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+        const drift = Math.sin(now * .046) * Math.min(3, state.shake * .29);
+        ctx.translate(-4 + drift, -2);
+        ctx.scale((width + 8) / width, (height + 4) / height);
+      }
+      drawBackground();
+    } finally {
+      ctx.restore();
+    }
     drawPanels();
     drawPlayer();
     drawTraitList();

@@ -27,6 +27,7 @@ export function createReactGameplayHudController({
   function canShow() {
     return state?.mode === "playing"
       && state.assetLoadingDone !== false
+      && !(state.countdownMs > 0 && state.countdownCue === "")
       && !state.settingsOpen;
   }
 

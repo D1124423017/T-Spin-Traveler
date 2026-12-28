@@ -12,13 +12,13 @@ export const HERO_HIT_DURATION_MS = HERO_HIT_TIMING.reduce(
 export const PLAYER_HIT_ANIMATION = Object.freeze({
   id: "hero-hit",
   image: heroHitSheet,
-  columns: 4,
-  rows: 4,
+  columns: 3,
+  rows: 3,
   frames: FRAMES_16,
   frameMs: HERO_HIT_FRAME_MS,
   timing: HERO_HIT_TIMING,
-  draw: Object.freeze({ x: -210, y: -510, w: 420, h: 630 }),
-  bottomOffset: 42,
+  draw: Object.freeze({ x: -160, y: -320, w: 320, h: 320 }),
+  bottomOffset: 7,
   noKeying: true,
   cropInset: 0,
 });

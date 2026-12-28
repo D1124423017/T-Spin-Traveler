@@ -7,26 +7,68 @@ export function easeOutBack(t) {
 export function createCombatFeedbackRenderer({
   ctx,
   state,
+  boardX,
   clamp,
   hexToRgba,
   canvasFont,
   label,
 }) {
   function drawFloaters() {
-    for (const floater of state.floaters) {
-      ctx.globalAlpha = Math.min(1, floater.life / 260);
-      label(floater.text, floater.x, floater.y, 28, floater.color);
-      ctx.globalAlpha = 1;
+    if (!state.floaters.length) return;
+    // The guided tutorial needs the full-width prompts. Combat messages live
+    // beside the actors, including in endless and between boss encounters.
+    if (state.tutorial?.active && !state.expedition && !state.bossEncounter) {
+      ctx.save();
+      for (const floater of state.floaters) {
+        ctx.globalAlpha = Math.min(1, floater.life / 260);
+        label(floater.text, floater.x, floater.y, 28, floater.color);
+      }
+      ctx.restore();
+      return;
     }
+    const lines = new Map();
+    let player = null;
+    for (let i = state.floaters.length - 1; i >= 0; i -= 1) {
+      const f = state.floaters[i];
+      if (f.life <= 50) continue;
+      if (f.x < 350) {
+        player ||= f;
+        continue;
+      }
+      if (lines.size >= 3 || /^-\d+$/.test(f.text) || lines.has(f.text)) continue;
+      lines.set(f.text, f);
+    }
+    ctx.save();
+    ctx.textAlign = "center";
+    const notice = (f, x, y, width) => {
+      ctx.globalAlpha = Math.min(1, f.life / 180);
+      ctx.font = canvasFont("900", 16, f.text);
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "rgba(3, 8, 18, .95)";
+      ctx.strokeText(f.text, x, y, width);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, x, y, width);
+    };
+    if (player) notice(player, 194, 258, 285);
+    let y = 645;
+    for (const f of lines.values()) {
+      notice(f, 1060, y, 336);
+      y -= 23;
+    }
+    ctx.restore();
   }
 
   function drawCombatPopups() {
     if (!state.combatPopups.length) return;
+    if (state.expedition || state.bossEncounter) return;
+    // Multiple quick clears update a single callout. Painting older titles on top
+    // makes the new combo impossible to read and can hide falling pieces.
     ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, boardX - 18, ctx.canvas.height);
+    ctx.clip();
     ctx.textAlign = "left";
-    for (const popup of state.combatPopups) {
-      drawCombatPopup(popup);
-    }
+    drawCombatPopup(state.combatPopups[0]);
     ctx.restore();
   }
 
@@ -41,7 +83,6 @@ export function createCombatFeedbackRenderer({
     const scale = baseScale * easeOutBack(appear);
     const drift = progress > 0.45 ? (progress - 0.45) * 54 : 0;
     const wobble = Math.sin((progress + popup.seed) * Math.PI * 5) * 3 * (1 - progress);
-    const x = popup.x + wobble;
     const y = popup.y - drift;
     const primary = popup.color || "#d7c2ff";
     const accent = popup.accent || "#8ff7ff";
@@ -50,7 +91,18 @@ export function createCombatFeedbackRenderer({
     const titleSize = perfect ? 36 : big ? 34 : popup.type === "b2b" ? 31 : 30;
     const subSize = perfect ? 17 : 22;
 
+    const titleFont = canvasFont("900", titleSize, popup.text, true);
+    const subFont = popup.subText && canvasFont("900", subSize, popup.subText, true);
+    const titleLimit = 224;
     ctx.save();
+    ctx.font = titleFont;
+    let extent = Math.min(titleLimit, ctx.measureText(popup.text).width);
+    if (popup.subText) {
+      ctx.font = subFont;
+      extent = Math.max(extent, Math.min(titleLimit, ctx.measureText(popup.subText).width) + 4);
+    }
+    const right = boardX - 30;
+    const x = Math.min(popup.x + wobble, right - (extent + 5) * scale);
     ctx.globalAlpha = alpha * (perfect ? 0.88 : 0.78);
     ctx.translate(x, y);
     ctx.rotate(perfect ? 0 : -0.08);
@@ -64,26 +116,26 @@ export function createCombatFeedbackRenderer({
     ctx.shadowBlur = perfect ? 18 : big ? 15 : 10;
     ctx.lineWidth = perfect ? 4 : big ? 3 : 2.4;
     ctx.strokeStyle = hexToRgba(accent, perfect ? 0.46 : 0.34);
-    ctx.font = canvasFont("900", titleSize, popup.text, true);
-    ctx.strokeText(popup.text, 0, 0);
+    ctx.font = titleFont;
+    ctx.strokeText(popup.text, 0, 0, titleLimit);
 
     const gradient = ctx.createLinearGradient(0, -titleSize, 220, 8);
     gradient.addColorStop(0, perfect ? "rgba(255, 248, 214, 0.94)" : "rgba(239, 246, 255, 0.9)");
     gradient.addColorStop(0.55, hexToRgba(primary, 0.9));
     gradient.addColorStop(1, hexToRgba(accent, 0.72));
     ctx.fillStyle = gradient;
-    ctx.fillText(popup.text, 0, 0);
+    ctx.fillText(popup.text, 0, 0, titleLimit);
 
     if (popup.subText) {
       ctx.shadowBlur = 8;
-      ctx.font = canvasFont("900", subSize, popup.subText, true);
+      ctx.font = subFont;
       ctx.strokeStyle = "rgba(10, 8, 24, 0.72)";
       ctx.lineWidth = 2.2;
-      ctx.strokeText(popup.subText, 4, subSize + 14);
+      ctx.strokeText(popup.subText, 4, subSize + 14, titleLimit);
       ctx.fillStyle = popup.type === "b2b"
         ? "rgba(255, 240, 166, 0.82)"
         : "rgba(235, 224, 255, 0.82)";
-      ctx.fillText(popup.subText, 4, subSize + 14);
+      ctx.fillText(popup.subText, 4, subSize + 14, titleLimit);
     }
     ctx.restore();
   }

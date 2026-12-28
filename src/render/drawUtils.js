@@ -1,3 +1,5 @@
+import { paintedFrame } from "./illustratedFrames.js";
+
 export const OVERLAY_READABILITY = Object.freeze({
   scrim: {
     standard: 0.86,
@@ -8,16 +10,16 @@ export const OVERLAY_READABILITY = Object.freeze({
     result: 0.88,
   },
   panel: {
-    top: "rgba(5, 9, 17, 0.9)",
-    middle: "rgba(3, 6, 12, 0.92)",
-    bottom: "rgba(17, 10, 29, 0.88)",
-    scanline: "rgba(126, 231, 255, 0.035)",
+    top: "rgba(8, 24, 43, 0.96)",
+    middle: "rgba(6, 18, 34, 0.95)",
+    bottom: "rgba(13, 29, 44, 0.96)",
+    scanline: "rgba(229, 191, 118, 0.018)",
   },
   surface: {
     fill: "rgba(6, 10, 18, 0.76)",
     fillSoft: "rgba(7, 12, 21, 0.7)",
     fillStrong: "rgba(3, 6, 12, 0.84)",
-    stroke: "rgba(126, 231, 255, 0.28)",
+    stroke: "rgba(235, 193, 111, 0.48)",
   },
 });
 
@@ -71,6 +73,9 @@ export function insetSpriteFrameRect(rect, img, insetSize = 0) {
 }
 
 export function getSpriteFrameRect(config, frame) {
+  if (config.columns === 3 && config.frameRects?.[frame]) return config.frameRects[frame];
+  const pose = paintedFrame(config.image, frame);
+  if (pose) return pose;
   if (config.frameRects && config.frameRects[frame]) return config.frameRects[frame];
   const cols = config.columns;
   const cellW = config.image.naturalWidth / cols;

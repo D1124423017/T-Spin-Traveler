@@ -58,9 +58,9 @@ export function createTextLayout(ctx, { canvasFont, uiFontStack }) {
     const content = String(text);
     let fontSize = size;
     ctx.fillStyle = color;
-    while (fontSize > minSize) {
+    for (;;) {
       ctx.font = canvasFont(weight, fontSize, content, forceDisplay);
-      if (ctx.measureText(content).width <= maxWidth) break;
+      if (fontSize <= minSize || ctx.measureText(content).width <= maxWidth) break;
       fontSize -= 1;
     }
     ctx.fillText(content, x, y);

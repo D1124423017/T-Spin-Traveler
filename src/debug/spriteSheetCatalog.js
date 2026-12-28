@@ -43,6 +43,7 @@ function sheet(id, groupKey, path, frameMs, grid = GRID_4_BY_4) {
   });
 }
 
+// Archive of the original source masters for regression checks.
 export const SPRITE_SHEET_CATALOG = Object.freeze([
   sheet("menu-idle-cube-sheet-16", "spriteTestGroupMenu", "assets/images/characters/noa/noa_menu_idle_cube_16.png", 122),
   sheet("menu-idle-meditate-sheet-16", "spriteTestGroupMenu", "assets/images/characters/noa/noa_menu_idle_meditate_16.png", 142),
@@ -73,4 +74,41 @@ export const SPRITE_SHEET_CATALOG = Object.freeze([
   sheet("enemy-egypt-anubis-guard-attack-sheet-16", "spriteTestGroupEnemy", "assets/images/regions/egypt/enemies/enemy_egypt_anubis_guard_attack_16_spritesheet_alpha.png", 90, FIXED_90_GRID),
   sheet("enemy-egypt-sphinx-attack-sheet-16", "spriteTestGroupEnemy", "assets/images/regions/egypt/enemies/enemy_egypt_sphinx_attack_16_spritesheet_alpha.png", 90, FIXED_90_GRID),
   sheet("enemy-egypt-pharaoh-king-attack-sheet-16", "spriteTestGroupEnemy", "assets/images/regions/egypt/enemies/enemy_egypt_pharaoh_king_attack_16_spritesheet_alpha.png", 90, FIXED_90_GRID),
+]);
+
+const PRINT_GRID = Object.freeze({
+  columns: 3,
+  rows: 3,
+  frames: Object.freeze(Array.from({ length: 9 }, (_, i) => i)),
+});
+function prints(group, names, ms) {
+  const dir = group === "Effect" ? "effects" : "motion";
+  return names.map(name => sheet(name, "spriteTestGroup" + group,
+    "assets/images/engraved/" + dir + "/" + name + ".png", ms, PRINT_GRID));
+}
+
+// The studio inspector advances one drawing at a time. Combat uses a separate
+// sixteen-beat clock, with holds on selected drawings around each impact.
+export const ILLUSTRATED_SHEETS = Object.freeze([
+  ...prints("Menu", ["noa_cube", "noa_meditate", "noa_wayfinder", "noa_map"], 186),
+  ...prints("Hero", [
+    "noa_slash", "noa_double2", "noa_triple", "noa_combo1", "noa_combo2", "noa_combo3",
+    "noa_spin", "noa_quad2", "noa_b2b", "noa_ultimate", "noa_hit",
+  ], 100),
+  ...prints("Enemy", [
+    "a_blue_slime", "a_slime", "a_mushroom", "a_beetle", "a_vine", "a_keeper", "a_king",
+    "a_mist", "a_thorn", "a_ray", "a_eel", "a_wisp", "a_tideKeeper", "a_stoneBeast", "a_sentinel", "a_macaw", "a_armadillo", "a_mirror",
+    "a_eclipsePriest", "a_dealer",
+    "a_solarFalcon", "a_abyssEye", "a_inkJaguar", "a_redCourt",
+    "a_urchin", "a_treeFrog", "a_sealLion", "a_copperIbex", "a_inkSwift", "a_datePalm",
+    "a_gateScorpion", "a_jarDjinn", "a_clayBow", "a_bronzeHound", "a_chime", "a_cavalry",
+    "a_halberd", "a_mercury", "a_frigate", "a_crab", "a_waveTurtle", "a_basaltEel",
+    "a_stormPetrel", "a_echoShell", "a_flintHare", "a_mossOx", "a_glintOwl", "a_rootMound",
+    "a_antler", "a_umbra", "a_wingBull", "a_riverLion", "a_tigerMarshal", "a_tigerCart",
+    "a_breaker", "a_moonWhale", "a_regent", "a_orrery",
+  ], 142),
+  ...prints("Effect", [
+    "fx_wave", "fx_burst", "fx_shot", "fx_claw", "fx_arcane", "fx_rock", "fx_death",
+    "fx_sunbolt", "fx_sunhit", "fx_level", "fx_card",
+  ], 92),
 ]);

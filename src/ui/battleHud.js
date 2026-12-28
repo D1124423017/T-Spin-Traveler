@@ -8,6 +8,8 @@ import {
   pointInRect,
 } from "../render/drawUtils.js";
 import { getRunRiftEnergyHudLayout } from "./hudLayout.js";
+import { getEquipmentStyleStatus } from "../core/equipmentStyles.js";
+import { getVoyageTarget } from "../core/expedition.js";
 import {
   getTraitProgressStatusText as getTraitProgressStatusTextForPanel,
 } from "./traitPanel.js";
@@ -46,23 +48,30 @@ export function createBattleHudRenderer({
   drawImageContain,
 } = {}) {
 function drawTopQuestBar() {
+  if (state.bossPhaseBanner && state.mode === "playing") return;
   if (state.runMode === "ascension" && state.ascensionRun) {
     drawAscensionChallengeHud();
     return;
   }
+  if (state.mode === "playing" && state.firstWaveHintMs > 0 && !state.expedition) return;
   ctx.save();
-  ctx.fillStyle = "rgba(4, 7, 14, 0.8)";
-  roundedRect(404, 10, 472, 38, 10, true, false);
-  ctx.strokeStyle = "rgba(255, 210, 128, 0.28)";
+  ctx.fillStyle = "rgba(6, 16, 32, 0.93)";
+  roundedRect(404, 10, 472, 38, 3, true, false);
+  ctx.strokeStyle = "rgba(228, 190, 118, 0.57)";
   ctx.lineWidth = 1.5;
-  roundedRect(404, 10, 472, 38, 10, false, true);
-  ctx.font = canvasFont("800", 15, t("topQuest").toUpperCase(), true);
-  ctx.fillStyle = "#d7c2ff";
-  ctx.fillText(t("topQuest").toUpperCase(), 450, 30);
+  roundedRect(404, 10, 472, 38, 3, false, true);
+  const run = state.expedition;
+  const region = run && t("voy." + run.region + ".area");
+  const quest = run?.daily ? fmt("voy.dailyToday", { name: t("voy." + run.daily.rule.id + ".name") })
+    : run?.stage === "secret" ? t("voy." + run.region + ".secret")
+    : run ? [region, run.event && t("voy." + run.event + ".name"), run.key && t("voy.key")].filter(Boolean).join(" · ")
+    : t("topQuest").toUpperCase();
+  fitLabel(quest, 445, 34, 288, 15, run?.chapter.tint || "#d7c2ff", 10, "800");
   ctx.textAlign = "right";
-  ctx.fillStyle = "rgba(238,244,252,0.58)";
+  ctx.fillStyle = "rgba(251,237,209,0.91)";
   ctx.font = canvasFont("800", 15, `${t("waveLabel")} ${state.wave}`);
-  ctx.fillText(`${t("waveLabel")} ${state.wave}`, 850, 30);
+  const suffix = run ? "/" + getVoyageTarget(run) : "";
+  ctx.fillText(run?.daily ? fmt("voy.tries", { n: state.placed }) : `${t("waveLabel")} ${state.wave}${suffix}`, 850, 34);
   ctx.fillStyle = "#ffb95f";
   ctx.beginPath();
   ctx.arc(427, 29, 7, 0, Math.PI * 2);
@@ -80,12 +89,12 @@ function drawTraitList() {
   const rowH = 24;
   const h = 27 + traits.length * rowH + 8;
   ctx.save();
-  ctx.fillStyle = "rgba(4, 7, 14, 0.38)";
+  ctx.fillStyle = "rgba(5, 16, 30, 0.86)";
   roundedRect(x, y, w, h, 9, true, false);
-  ctx.strokeStyle = "rgba(126, 231, 255, 0.16)";
+  ctx.strokeStyle = "rgba(232, 185, 115, 0.58)";
   ctx.lineWidth = 1;
   roundedRect(x, y, w, h, 9, false, true);
-  label(t("traitListTitle").toUpperCase(), x + 10, y + 19, 10, "rgba(143, 232, 220, 0.74)");
+  label(t("traitListTitle").toUpperCase(), x + 10, y + 19, 10, "rgba(249, 219, 169, 0.95)");
   for (let i = 0; i < traits.length; i += 1) {
     const trait = traits[i];
     const yy = y + 27 + i * rowH;
@@ -222,11 +231,15 @@ function drawGuardMeter(x, y, w = 190) {
   ctx.strokeStyle = "rgba(157, 247, 218, 0.3)";
   roundedRect(x, y, w, 20, 6, false, true);
   label(`${t("guardLabel")} ${state.guard}/${maxGuard}`, x + 10, y + 14, 11, state.guard > 0 ? "#9df7da" : "rgba(238,244,252,0.46)");
+  const style = getEquipmentStyleStatus(state.metaProgress?.equipment, state.equipmentCombat, state.upgrades);
+  if (style && !state.expedition?.daily) {
+    fitLabel(t(style.nameKey) + " · " + fmt(style.textKey, style.vars), x + 108, y + 14, w - 116, 12, style.color, 9, "800");
+  }
   ctx.restore();
 }
 
 function drawRunRiftEnergyHud() {
-  if (state.runMode === "ascension") return;
+  if (state.runMode === "ascension" || state.expedition?.daily) return;
   const amount = getCurrentRunRiftEnergyEarned();
   const hud = getRunRiftEnergyHudLayout(uiLayout.pauseButton);
   const pulse = amount > 0 ? 0.5 + Math.sin(performance.now() * 0.007) * 0.5 : 0;

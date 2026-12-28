@@ -1,9 +1,11 @@
 import { pointInRect } from "../render/drawUtils.js";
+import { clearHeldInput } from "./pieceHandling.js";
 import { normalizeControlKey } from "./controlBindings.js";
 import { createMainMenuInputRouter } from "./mainMenuInputRouter.js";
 import { createEquipmentInputRouter } from "./equipmentInputRouter.js";
 import { createSettingsInputRouter } from "./settingsInputRouter.js";
 import { createStoryInputRouter } from "./storyInputRouter.js";
+import { createTrialInputRouter } from "./trialInputRouter.js";
 import { handleDebugUiShortcut } from "../debug/debugBootstrap.js";
 
 export function getCanvasPoint(event, canvas, width, height) {
@@ -41,6 +43,7 @@ export function installInputController({
   getUpgradeDetailToggleRect,
   getUpgradeCardRect,
   getResultButtonRects,
+  trials,
   actions,
   now = () => performance.now(),
 }) {
@@ -53,6 +56,9 @@ export function installInputController({
     handleMetaUpgradePointerDown,
     drawEquipmentRoulette,
     equipEquipmentItem,
+    setEquipmentStyle,
+    openVoyage,
+    handleVoyageKey,
     hardDrop,
     holdPiece,
     isBattleCountdownActive,
@@ -115,7 +121,7 @@ export function installInputController({
     playSfx,
     actions: {
       start: () => resetGame?.("endless"),
-      mainStage: () => startStoryScene?.("prologue", "storyEgypt"),
+      mainStage: () => openVoyage ? openVoyage() : startStoryScene?.("prologue", "storyEgypt"),
       equipment: () => openEquipmentScreen?.(),
       metaUpgrade: () => {
         setGameMode("metaUpgrade");
@@ -134,6 +140,7 @@ export function installInputController({
       },
     },
   });
+  const trialInput = createTrialInputRouter({ trials, getControlKeys, setGameMode, playSfx, toggleMute });
   const equipmentInput = createEquipmentInputRouter({
     state,
     actions: {
@@ -144,6 +151,7 @@ export function installInputController({
       backToInventory: returnToEquipmentInventory,
       draw: drawEquipmentRoulette,
       equip: equipEquipmentItem,
+      setEquipmentStyle,
       openRoulette: openEquipmentRoulette,
       upgrade: upgradeEquipmentRoulette,
     },
@@ -176,6 +184,10 @@ export function installInputController({
   }
 
   function onKeyDown(event) {
+    if (state.mode === "expedition") {
+      handleVoyageKey?.(event);
+      return;
+    }
     if (handleDebugUiShortcut(event, toggleDebugUi, {
       enabled: debugUiEnabled,
     })) return;
@@ -191,6 +203,10 @@ export function installInputController({
         playSfx("hold");
       }
       state.bindingAction = null;
+      return;
+    }
+    if (state.mode === "guide") {
+      trialInput.handleKeyDown(event);
       return;
     }
     if (isGameKey(key, code)) {
@@ -315,7 +331,6 @@ export function installInputController({
         returnToMetaUpgradeFromAscension();
       } else if (
         state.mode === "metaUpgrade"
-        || state.mode === "guide"
         || state.mode === "victory"
         || state.mode === "defeat"
       ) {
@@ -332,22 +347,20 @@ export function installInputController({
       return;
     }
     if (state.mode !== "playing") return;
-    if (isBattleCountdownActive()) return;
-
-    if (isActionKey("left", key) && !event.repeat) pressHorizontal(-1);
-    else if (isActionKey("right", key) && !event.repeat) pressHorizontal(1);
+    // Only directions that are still held at GO may cross the countdown.
+    if (event.repeat) return;
+    if (isActionKey("left", key)) pressHorizontal(-1);
+    else if (isActionKey("right", key)) pressHorizontal(1);
     else if (isActionKey("softDrop", key)) {
       state.input.softDrop = true;
-      if (!event.repeat) {
-        state.input.softDropTimer = 0;
-        move(0, 1);
-      }
-    }
-    else if (!event.repeat && isActionKey("rotateCW", key)) rotate(1);
-    else if (!event.repeat && isActionKey("rotateCCW", key)) rotate(-1);
-    else if (!event.repeat && isActionKey("rotate180", key)) rotate180();
-    else if (!event.repeat && isActionKey("hardDrop", key)) hardDrop();
-    else if (!event.repeat && isActionKey("hold", key)) holdPiece();
+      state.input.softDropTimer = 0;
+      if (!isBattleCountdownActive()) move(0, 1);
+    } else if (isBattleCountdownActive()) return;
+    else if (isActionKey("rotateCW", key)) rotate(1);
+    else if (isActionKey("rotateCCW", key)) rotate(-1);
+    else if (isActionKey("rotate180", key)) rotate180();
+    else if (isActionKey("hardDrop", key)) hardDrop();
+    else if (isActionKey("hold", key)) holdPiece();
   }
 
   function onKeyUp(event) {
@@ -372,7 +385,8 @@ export function installInputController({
       && equipmentInput.isInteractivePoint(point.x, point.y);
     const storyHovered = state.mode === "story"
       && storyInput.isInteractivePoint(point.x, point.y);
-    canvas.style.cursor = heroHovered || menuHovered || equipmentHovered || storyHovered ? "pointer" : "";
+    const trialHovered = state.mode === "guide" && trialInput.actionAt(point.x, point.y) != null;
+    canvas.style.cursor = heroHovered || menuHovered || equipmentHovered || storyHovered || trialHovered ? "pointer" : "";
     if (state.pointer.down && state.pointer.dragging) {
       event.preventDefault();
       settingsInput.updateSliderFromPointer(state.pointer.dragging, point.x);
@@ -504,9 +518,8 @@ export function installInputController({
           }
         }
       }
-      if (state.mode === "guide" && pointInRect(point.x, point.y, 232, 606, 180, 40)) {
-        setGameMode("start");
-        playSfx("uiCancel");
+      if (state.mode === "guide") {
+        trialInput.handlePointerDown(point.x, point.y);
         return;
       }
       if (state.mode === "victory" || state.mode === "defeat") {
@@ -588,6 +601,9 @@ export function installInputController({
       return;
     }
     if (pointInRect(x, y, menu.x + 56, menu.y + 324, menu.w - 112, 44)) {
+      if (state.expedition?.daily) state.metaProgress = loadMetaProgress();
+      state.expedition = null;
+      state.bossEncounter = null;
       setGameMode("start");
       state.pauseView = "menu";
       state.settingsOpen = false;
@@ -611,6 +627,8 @@ export function installInputController({
     state.pointer.dragging = null;
   }
 
+  const onBlur = () => clearHeldInput(state.input);
+  target.addEventListener("blur", onBlur);
   target.addEventListener("keydown", onKeyDown);
   target.addEventListener("keyup", onKeyUp);
   canvas.addEventListener(pointerMoveEvent, onPointerMove);
@@ -619,6 +637,7 @@ export function installInputController({
 
   return {
     destroy() {
+      target.removeEventListener("blur", onBlur);
       target.removeEventListener("keydown", onKeyDown);
       target.removeEventListener("keyup", onKeyUp);
       canvas.removeEventListener(pointerMoveEvent, onPointerMove);

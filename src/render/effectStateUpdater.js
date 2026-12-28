@@ -40,9 +40,19 @@ export function createEffectStateUpdater({
     ) {
       state.enemyDeathVfx = null;
     }
-    state.attacks = state.attacks
-      .map((attack) => ({ ...attack, life: attack.life - dt }))
-      .filter((attack) => attack.life > 0);
+    if (state.attacks.length) {
+      // Actor poses and damage already use this same monotonic clock. The
+      // capped physics step otherwise leaves a projectile behind after a slow frame.
+      const stamp = now();
+      state.attacks = state.attacks
+        .map((attack) => ({
+          ...attack,
+          life: Number.isFinite(attack.startedAt)
+            ? attack.duration - Math.max(0, stamp - attack.startedAt)
+            : attack.life - dt,
+        }))
+        .filter((attack) => attack.life > 0);
+    }
     if (
       state.perfectClearFx
       && now() - state.perfectClearFx.startedAt >= state.perfectClearFx.duration

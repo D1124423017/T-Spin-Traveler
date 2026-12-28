@@ -7,6 +7,8 @@ export function drawEquipmentCanvasRotor({
   ctx,
   geometry,
   segments = [],
+  emblems = {},
+  isImageReady = () => false,
   rotation = 0,
   presentation = {},
   visualPower = 0,
@@ -24,7 +26,9 @@ export function drawEquipmentCanvasRotor({
   ctx.translate(geometry.center.x, geometry.center.y);
   ctx.beginPath();
   ctx.arc(0, 0, outerRadius, 0, TAU);
-  ctx.clip();
+  ctx.moveTo(innerRadius, 0);
+  ctx.arc(0, 0, innerRadius, 0, TAU, true);
+  ctx.clip("evenodd");
   ctx.rotate(rotation);
   drawRotorFoundation(ctx, innerRadius, outerRadius, visualPower);
 
@@ -38,6 +42,7 @@ export function drawEquipmentCanvasRotor({
       outerRadius,
       glyphRadius: geometry.slotRadius,
       glyphSize: geometry.slotGlyphSize,
+      badge: isImageReady(emblems[segment.rarity]) ? emblems[segment.rarity] : null,
       visualPower,
       shimmer,
     });
@@ -64,9 +69,9 @@ function drawRotorFoundation(ctx, innerRadius, outerRadius, visualPower) {
     0,
     outerRadius,
   );
-  base.addColorStop(0, "#24153f");
-  base.addColorStop(0.28, "#111633");
-  base.addColorStop(0.74, "#090d24");
+  base.addColorStop(0, "#261b18");
+  base.addColorStop(0.28, "#172739");
+  base.addColorStop(0.74, "#111e2d");
   base.addColorStop(1, DEEP_RIFT);
   ctx.fillStyle = base;
   ctx.shadowColor = `rgba(114, 77, 255, ${0.28 + visualPower * 0.28})`;
@@ -103,6 +108,7 @@ function drawRaritySector({
   outerRadius,
   glyphRadius,
   glyphSize,
+  badge,
   visualPower,
   shimmer,
 }) {
@@ -156,6 +162,14 @@ function drawRaritySector({
     Math.sin(centerAngle) * glyphRadius,
   );
   ctx.rotate(centerAngle + Math.PI / 2);
+  if (badge) {
+    const width = glyphSize * 1.16;
+    ctx.shadowColor = "#100b05";
+    ctx.shadowBlur = 5;
+    ctx.drawImage(badge, -width / 2, -width / 2, width, width);
+    ctx.restore();
+    return;
+  }
   drawRarityGlyph(
     ctx,
     segment.rarity,
@@ -288,7 +302,7 @@ function drawRotorRings({
   currentTime,
 }) {
   ctx.save();
-  ctx.shadowColor = "rgba(149, 102, 255, 0.66)";
+  ctx.shadowColor = "rgba(230, 176, 86, 0.66)";
   ctx.shadowBlur = 5 + visualPower * 8;
   ctx.strokeStyle = `rgba(220, 188, 115, ${0.58 + visualPower * 0.14})`;
   ctx.lineWidth = 2;

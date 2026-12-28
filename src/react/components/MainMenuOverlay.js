@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import MainMenuAmbientOverlay from "./MainMenuAmbientOverlay.js";
 import MainMenuButton from "./MainMenuButton.js";
+import EditionSwitch from "./EditionSwitch.js";
 
 const h = React.createElement;
 
@@ -46,16 +46,19 @@ export default function MainMenuOverlay({
     className: "tst-main-menu-overlay",
     "data-tst-react-main-menu": "true",
   },
-    h(MainMenuAmbientOverlay),
+    h(EditionSwitch, { language: snapshot.language, readSnapshot }),
     h("section", {
       className: "tst-main-menu-brand",
       "aria-label": snapshot.title,
     },
-      h("h1", { className: "tst-main-menu-title" },
-        h("span", null, titleParts[0]),
-        titleParts[1] && h("span", null, titleParts[1]),
-      ),
-      h("div", { className: "tst-main-menu-title-rule" }),
+      snapshot.buttonFrames?.logo
+        ? h("h1", { className: "tst-main-menu-title has-engraving" },
+          h("img", { alt: snapshot.title, src: snapshot.buttonFrames.logo, draggable: false }),
+        )
+        : h("h1", { className: "tst-main-menu-title" },
+          h("span", null, titleParts[0]),
+          titleParts[1] && h("span", null, titleParts[1]),
+        ),
     ),
     h("nav", {
       className: "tst-main-menu-actions",
@@ -74,7 +77,6 @@ export default function MainMenuOverlay({
       className: "tst-main-menu-description",
       "data-main-menu-description": selectedAction.id || "",
     },
-      h("strong", null, selectedAction.label || ""),
       selectedAction.description && h("p", null, selectedAction.description),
     ),
     snapshot.controlHint && h("p", { className: "tst-main-menu-control-hint" }, snapshot.controlHint),

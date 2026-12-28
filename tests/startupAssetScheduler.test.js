@@ -70,6 +70,29 @@ describe("startup asset scheduling", () => {
     expect(started).toEqual(["battle", "music"]);
   });
 
+  it("brings the selected stage forward without duplicating or unbounding requests", () => {
+    const scheduler = createStartupAssetScheduler({ criticalIds: ["menu"], maxConcurrent: 2 });
+    const started = [];
+    for (const id of ["a", "b", "c", "d", "e", "f"]) {
+      scheduler.enqueue(id, () => started.push(id));
+    }
+    expect(scheduler.promote("f")).toBe(true);
+    expect(scheduler.promote("f")).toBe(false);
+    expect(started).toEqual([]);
+    scheduler.settled("menu");
+    expect(started).toEqual(["f", "a"]);
+    expect(scheduler.promote("a")).toBe(false);
+    scheduler.promote("d");
+    scheduler.promote("c");
+    expect(started).toHaveLength(2);
+    scheduler.settled("a");
+    scheduler.settled("f");
+    expect(started).toEqual(["f", "a", "d", "c"]);
+    scheduler.settled("d");
+    scheduler.settled("c");
+    expect(started).toEqual(["f", "a", "d", "c", "b", "e"]);
+  });
+
   it("loads first-battle art before story and equipment art", () => {
     const scheduler = createStartupAssetScheduler({ criticalIds: ["menu"], maxConcurrent: 1 });
     const started = [];

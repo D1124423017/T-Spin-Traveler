@@ -83,7 +83,17 @@ export function createStartupAssetScheduler({
     drain();
   }
 
-  return { enqueue, settled };
+  // Once the player has picked a destination, reserve the next available
+  // slots for the visible art. Keep the concurrency bound and FIFO order.
+  function promote(id, priority = 10) {
+    const entry = deferred.find(item => item.id === id);
+    if (!entry || entry.priority >= priority) return false;
+    entry.priority = priority;
+    deferred.sort((left, right) => right.priority - left.priority);
+    return true;
+  }
+
+  return { enqueue, settled, promote };
 }
 
 export function createAssetLoadingController({

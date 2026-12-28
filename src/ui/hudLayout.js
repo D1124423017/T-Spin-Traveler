@@ -3,7 +3,14 @@ function clampRatio(value) {
   return Math.max(0, Math.min(1, value));
 }
 
-export function createHudLayout({ boardX, boardY, cols, rows, tile }) {
+export function createHudLayout({ boardX, boardY, cols, rows, tile, well }) {
+  // Anchor the timer to an inactive strip so it never covers the falling piece or controls.
+  const margin = Math.max(0, Math.floor((cols - 4) / 2));
+  const { start, end } = well ?? { start: margin, end: cols - margin };
+  const useRight = cols - end >= start;
+  const stripW = (useRight ? cols - end : start) * tile;
+  const meterW = Math.min(74, Math.max(0, stripW - 18));
+  const meterX = (useRight ? end * tile : 0) + Math.floor((stripW - meterW) / 2);
   return {
     panelPadding: 24,
     playerPanel: { x: 38, y: 84, w: 312, h: 154 },
@@ -32,7 +39,7 @@ export function createHudLayout({ boardX, boardY, cols, rows, tile }) {
     pauseMenu: { x: 414, y: 122, w: 452, h: 462 },
     settings: { x: 142, y: 58, w: 996, h: 604, tabX: 184, contentX: 388, contentY: 166 },
     controlsGrid: { columns: 2, gapX: 360, rowH: 52, rowW: 332, keyW: 132, keyH: 36 },
-    ultimateMeter: { x: 0, y: rows * tile + 10, w: cols * tile, h: 30 },
+    ultimateMeter: { x: meterX, y: Math.round(tile * 2.5), w: meterW, h: 86 },
     compactHints: [
       "screenMove",
       "screenSoftDrop",

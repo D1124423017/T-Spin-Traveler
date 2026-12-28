@@ -45,31 +45,33 @@ export function createCombatCinematicRenderer({
       ctx.strokeStyle = `rgba(255, 185, 95, ${0.24 + pulse * 0.46})`;
       ctx.lineWidth = 3 + windup.phase;
       ctx.beginPath();
-      ctx.ellipse(994, 346, 92 + pulse * 54, 42 + pulse * 22, -0.18, 0, Math.PI * 2);
+      ctx.ellipse(1068, 464, 92 + pulse * 54, 42 + pulse * 22, -0.18, 0, Math.PI * 2);
       ctx.stroke();
       ctx.strokeStyle = `rgba(177, 116, 255, ${0.16 + pulse * 0.32})`;
       ctx.lineWidth = 2;
       for (let i = 0; i < 4; i += 1) {
         const angle = progress * Math.PI * 2 + i * Math.PI * 0.5;
         ctx.beginPath();
-        ctx.arc(994 + Math.cos(angle) * 56, 346 + Math.sin(angle) * 24, 18 + pulse * 12, 0, Math.PI * 2);
+        ctx.arc(1068 + Math.cos(angle) * 56, 464 + Math.sin(angle) * 24, 18 + pulse * 12, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
     if (banner) {
       const alpha = clamp(banner.life / banner.duration, 0, 1);
       const reveal = Math.min(1, (banner.duration - banner.life) / 180);
-      const x = width / 2 - 178;
-      const y = 86;
+      const x = width / 2 - 236;
+      const accent = state.enemyType?.color || "#fff0a6";
       ctx.globalCompositeOperation = "source-over";
-      ctx.fillStyle = `rgba(3, 5, 12, ${0.52 * Math.min(reveal, alpha * 2)})`;
-      roundedRect(x, y, 356, 64, 14, true, false);
-      ctx.strokeStyle = `rgba(255, 185, 95, ${0.38 + reveal * 0.34})`;
-      ctx.lineWidth = 2;
-      roundedRect(x, y, 356, 64, 14, false, true);
+      ctx.globalAlpha = Math.min(reveal, alpha * 4);
+      ctx.fillStyle = "#091021";
+      roundedRect(x, 10, 472, 38, 10, true, false);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.5;
+      roundedRect(x, 10, 472, 38, 10, false, true);
       ctx.textAlign = "center";
-      label(fmt("bossPhaseShift", { phase: banner.phase }).toUpperCase(), width / 2, y + 27, 20, "#fff0a6");
-      label(t("bossRiftWindup"), width / 2, y + 48, 12, "#ffb95f");
+      const seal = state.expedition?.daily && state.enemyType.id === "king" && banner.phase === 3;
+      const phaseName = t(seal ? "voy.king.seal" : "voy." + state.enemyType.id + ".p" + banner.phase);
+      label(fmt("bossPhaseShift", { phase: banner.phase }) + "   ·   " + phaseName, width / 2, 35, 16, accent);
       ctx.textAlign = "left";
     }
     ctx.restore();

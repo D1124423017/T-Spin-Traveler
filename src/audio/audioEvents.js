@@ -1,3 +1,5 @@
+import { bossIntent } from "../combat/bossEncounter.js";
+
 export const temporaryGlobalBgmRotation = Object.freeze([
   "bgmMenu01",
   "bgmMenu02",
@@ -23,6 +25,28 @@ export function pickNextBgmAssetKey(playlist, currentKey = "") {
 }
 
 export const FILE_SFX_EVENTS = Object.freeze({
+  sandVow: Object.freeze(["sfxSandVow"]),
+  abyssVow: Object.freeze(["sfxAbyssVow"]),
+  eclipseVow: Object.freeze(["sfxEclipseVow"]),
+  dealerVow: Object.freeze(["sfxDealerVow"]),
+  sluicePull: Object.freeze(["sfxSluicePull"]),
+  sluiceBurst: Object.freeze(["sfxSluiceBurst"]),
+  rankStrike: Object.freeze(["sfxRankStrike"]),
+  flankCut: Object.freeze(["sfxFlankCut"]),
+  reefCall: Object.freeze(["sfxReefCall"]),
+  reefSwell: Object.freeze(["sfxReefSwell"]),
+  orbitLock: Object.freeze(["sfxOrbitLock"]),
+  orbitShear: Object.freeze(["sfxOrbitShear"]),
+  phaseChange: Object.freeze(["sfxPhaseChange"]),
+  signal: Object.freeze(["sfxSignal"]),
+  parry: Object.freeze(["sfxParry"]),
+  undertow: Object.freeze(["sfxUndertow"]),
+  discharge: Object.freeze(["sfxDischarge"]),
+  whistle: Object.freeze(["sfxWhistle"]),
+  rubble: Object.freeze(["sfxRubble"]),
+  countdown: Object.freeze(["sfxCountdownTick"]),
+  countdownStart: Object.freeze(["sfxCountdownGo"]),
+  lowHp: Object.freeze(["sfxWarningPulse"]),
   start: Object.freeze(["sfxGameStart01"]),
   loadingComplete: Object.freeze(["sfxLoadingComplete01"]),
   move: Object.freeze(["sfxBlockMove01", "sfxBlockMove02", "sfxBlockMove03"]),
@@ -50,8 +74,8 @@ export const FILE_SFX_EVENTS = Object.freeze({
   playerAttackArcane: Object.freeze(["sfxPlayerAttackArcane01"]),
   hitLight: Object.freeze(["sfxEnemyHurtLight01"]),
   hitHeavy: Object.freeze(["sfxEnemyHurtHeavy01"]),
-  hitArcane: Object.freeze(["sfxPlayerAttackArcane01", "sfxEnemyHurtHeavy01"]),
-  weakness: Object.freeze(["sfxEnemyHurtHeavy01"]),
+  hitArcane: Object.freeze(["sfxEnemyHurtHeavy01"]),
+  weakness: Object.freeze(["sfxSpinSuccess"]),
   enemyWarn: Object.freeze(["sfxEnemyAttackWarn01"]),
   enemyWarnStrong: Object.freeze(["sfxBossEnter01", "sfxEnemyAttackWarn01"]),
   enemy: Object.freeze(["sfxEnemyAttackHit01", "sfxPlayerHurt01"]),
@@ -80,33 +104,51 @@ export const FILE_SFX_EVENTS = Object.freeze({
 });
 
 export const FILE_SFX_MIX = Object.freeze({
+  sandVow: 0.86,
+  abyssVow: 0.88,
+  eclipseVow: 0.77,
+  dealerVow: 0.84,
+  sluicePull: 0.78, sluiceBurst: 0.8,
+  rankStrike: 0.83, flankCut: 0.83,
+  reefCall: 0.76, reefSwell: 0.77,
+  orbitLock: 0.84, orbitShear: 0.79,
+  phaseChange: 0.76,
+  signal: 0.91,
+  parry: 0.73,
+  undertow: 0.68,
+  discharge: 0.64,
+  whistle: 0.72,
+  rubble: 0.68,
+  countdown: 0.76,
+  countdownStart: 0.85,
+  lowHp: 0.7,
   move: 0.38,
   softDrop: 0.28,
   rotate: 0.46,
   rotateT: 0.58,
   spinReady: 0.46,
   drop: 0.78,
-  lock: 0.48,
+  lock: 0.62,
   hold: 0.5,
   holdUnavailable: 0.48,
   invalidMove: 0.4,
   invalidRotate: 0.42,
-  clear: 0.72,
-  doubleClear: 0.8,
-  tripleClear: 0.86,
-  bigClear: 0.98,
-  combo: 0.82,
-  b2b: 0.96,
-  tspin: 1.04,
-  spin: 0.78,
-  perfect: 1.08,
-  playerAttackLight: 0.58,
-  playerAttackHeavy: 0.78,
-  playerAttackArcane: 0.86,
-  hitLight: 0.56,
+  clear: 0.56,
+  doubleClear: 0.59,
+  tripleClear: 0.64,
+  bigClear: 0.68,
+  combo: 0.37,
+  b2b: 0.44,
+  tspin: 0.68,
+  spin: 0.58,
+  perfect: 0.72,
+  playerAttackLight: 0.54,
+  playerAttackHeavy: 0.61,
+  playerAttackArcane: 0.63,
+  hitLight: 0.72,
   hitHeavy: 0.82,
-  hitArcane: 0.94,
-  weakness: 0.74,
+  hitArcane: 0.88,
+  weakness: 0.36,
   enemyWarn: 0.56,
   enemyWarnStrong: 0.72,
   enemy: 0.8,
@@ -136,6 +178,31 @@ export const FILE_SFX_MIX = Object.freeze({
 });
 
 export const SPIN_READY_COOLDOWN_MS = 650;
+
+// Use the shared warning priority and cooldown even when the boss has a
+// distinctive tell. If the file is still decoding, keep the familiar warning.
+const SIGNATURE_CUES = Object.freeze({
+  king: "sandVow", tideKeeper: "abyssVow", eclipsePriest: "eclipseVow", dealer: "dealerVow",
+});
+
+// A warning describes the next strike, including a borrowed attack in
+// the stone circle. Use the same prediction as the enemy panel.
+const ATTACK_CUES = Object.freeze({
+  lift: "sluicePull", spill: "sluiceBurst",
+  ranks: "rankStrike", flank: "flankCut",
+  call1: "reefCall", call2: "reefCall", call3: "reefCall", swell: "reefSwell",
+  wager: "orbitLock", verdict: "orbitShear",
+});
+
+const WARNINGS = Object.freeze({ ray: "undertow", eel: "discharge", macaw: "whistle", armadillo: "rubble" });
+
+export function encounterAudioEvent(event, boss, enemyId) {
+  if (event === "enemyWarnStrong" && boss) {
+    return SIGNATURE_CUES[boss.id] || ATTACK_CUES[bossIntent(boss, 0, 0).intent] || event;
+  }
+  if (event === "enemyWarn") return WARNINGS[enemyId] || event;
+  return event;
+}
 
 export function getFileSfxAssetKeys(name, eventMap = FILE_SFX_EVENTS) {
   return eventMap[name] || Object.freeze([]);

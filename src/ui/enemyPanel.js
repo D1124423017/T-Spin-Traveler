@@ -1,7 +1,6 @@
-import {
-  clamp,
-  hexToRgba,
-} from "../render/drawUtils.js";
+import { hexToRgba } from "../render/drawUtils.js";
+import { currentIntent, wardRule } from "../combat/bossEncounter.js";
+import { counterAvailable } from "../combat/counter.js";
 
 export function createEnemyPanelRenderer({
   ctx,
@@ -17,7 +16,15 @@ export function createEnemyPanelRenderer({
   enemyWeaknessToken,
 } = {}) {
 function drawEnemyBehaviorChips(x, y, enemy, w = 294) {
-  const chips = [
+  const boss = state.bossEncounter;
+  const chips = boss ? [
+    { label: t("voy.breakRule"), value: t("voy." + wardRule(boss) + ".weak"), color: "#9de6d9" },
+    boss.stored ? { label: t("voy.overflow"), value: fmt("voy.stored", { n: boss.stored }), color: "#ffd795" }
+      : { label: t("voy.breaks"), value: t("voy.breakEffect"), color: "#ffde9e" },
+  ] : enemy.counter ? [
+    { label: t("voy.counter"), value: t("voy.parry." + enemy.counter), color: "#98ffc8" },
+    { label: t("weakShort"), value: enemyWeaknessToken(enemy), color: "#ffefae" },
+  ] : [
     { label: t("boardEffectShort"), value: t(`special.${enemy.id}`), color: enemy.color },
     { label: t("weakShort"), value: enemyWeaknessToken(enemy), color: "#fff0a6" },
   ];
@@ -29,38 +36,46 @@ function drawEnemyBehaviorChips(x, y, enemy, w = 294) {
     const cy = y;
     const cx = x + i * (chipW + gap);
     ctx.fillStyle = "rgba(7, 10, 16, 0.5)";
-    roundedRect(cx, cy, chipW, 27, 7, true, false);
+    roundedRect(cx, cy, chipW, 27, 3, true, false);
     ctx.strokeStyle = hexToRgba(chip.color.startsWith("#") ? chip.color : "#8fe8dc", 0.22);
-    roundedRect(cx, cy, chipW, 27, 7, false, true);
-    label(String(chip.label).toUpperCase(), cx + 9, cy + 11, 8, "rgba(238,244,252,0.48)");
-    fitLabel(String(chip.value), cx + 9, cy + 22, chipW - 18, 11, chip.color, 9, "800");
+    roundedRect(cx, cy, chipW, 27, 3, false, true);
+    label(String(chip.label).toUpperCase(), cx + 9, cy + 10, 9, "rgba(244,226,196,0.85)");
+    fitLabel(String(chip.value), cx + 9, cy + 23, chipW - 18, 12, chip.color, 9, "800");
   }
   ctx.restore();
 }
 
-function drawBossPhaseBar(x, y) {
-  const phase = getBossPhase();
-  const ratio = state.enemyMaxHp ? clamp(1 - state.enemyHp / state.enemyMaxHp, 0, 1) : 0;
+function drawBossPhaseBar(x, y, w = 294) {
+  const boss = state.bossEncounter;
+  if (!boss) return;
+  const color = boss.exposed ? "#96ffd3" : "#88d8d0";
   ctx.save();
-  label(`${t("bossPhaseBar").toUpperCase()} P${phase}`, x, y - 2, 10, "#fff0a6");
-  ctx.fillStyle = "rgba(8, 13, 20, 0.68)";
-  roundedRect(x + 104, y - 11, 126, 7, 4, true, false);
-  const g = ctx.createLinearGradient(x + 104, y - 11, x + 230, y - 11);
-  g.addColorStop(0, "#9df7da");
-  g.addColorStop(0.5, "#fff0a6");
-  g.addColorStop(1, "#ff7782");
-  ctx.fillStyle = g;
-  roundedRect(x + 104, y - 11, 126 * ratio, 7, 4, true, false);
-  ctx.strokeStyle = "rgba(255, 240, 166, 0.24)";
-  roundedRect(x + 104, y - 11, 126, 7, 4, false, true);
-  for (const marker of [0.3, 0.6, 0.8]) {
-    ctx.fillStyle = "rgba(255,255,255,0.42)";
-    ctx.fillRect(x + 104 + 126 * marker, y - 13, 1, 11);
+  label(fmt("voy.phase", { phase: boss.phase }), x, y, 12, "#ffe5a2");
+  if (boss.exposed) {
+    fitLabel(fmt("voy.open", { n: boss.exposed }), x + 86, y, w - 86, 13, color, 10, "900");
+  } else {
+    fitLabel(t("voy.ward"), x + 78, y, 72, 12, color, 10, "800");
+    const step = (w - 154) / boss.capacity;
+    for (let i = 0; i < boss.capacity; i += 1) {
+      ctx.fillStyle = i < boss.shield ? color : "#314764";
+      roundedRect(x + 154 + i * step, y - 10, step - 4, 9, 2, true, false);
+    }
   }
   ctx.restore();
 }
 
 function getEnemyIntent(enemy) {
+  const power = currentIntent(state);
+  if (power) {
+    return { icon: "P" + power.phase, title: t("voy.intent." + power.intent), color: enemy.color };
+  }
+  if (counterAvailable(enemy, state.enemyCountdown)) {
+    return { icon: "!", title: t("voy.counterNow") + "  " + t("voy.parry." + enemy.counter), color: "#8cffd3" };
+  }
+  if (enemy.counter || enemy.secret || enemy.id === "stoneBeast" || enemy.id === "mist" || enemy.id === "wisp"
+      || enemy.id === "thorn" || enemy.id === "sentinel") {
+    return { icon: enemy.secret ? "✦" : "!", title: t("voy.intent." + enemy.id), color: enemy.color };
+  }
   const garbage = getEnemyAttackGarbagePreview(enemy);
   const cancelText = garbage > 0 ? t("enemyCancelable") : "-";
   const icon = {
@@ -80,51 +95,43 @@ function getEnemyIntent(enemy) {
   if (enemy.id === "beetle") {
     return { icon, title: t("intentArmorCrush"), detail: `${fmt("intentArmorCrushDetail", { damage: state.enemyAttackDamage, garbage })} / ${cancelText}`, color: "#c6b38a" };
   }
-  if (enemy.id === "thorn") {
-    return { icon, title: t("intentDashSlash"), detail: `${fmt("intentDashSlashDetail", { damage: state.enemyAttackDamage, garbage })} / ${cancelText}`, color: "#b174ff" };
-  }
-  if (enemy.id === "wisp") {
-    return { icon, title: t("intentHomingBolt"), detail: fmt("intentHomingBoltDetail", { damage: state.enemyAttackDamage }), color: "#c7a7ff" };
-  }
-  if (enemy.id === "sentinel") {
-    return { icon, title: t("intentGroundSlam"), detail: `${fmt("intentGroundSlamDetail", { damage: state.enemyAttackDamage, garbage })} / ${cancelText}`, color: "#d7c28f" };
-  }
   if (enemy.id === "king") {
     return { icon, title: fmt("intentBossPhase", { phase: getBossPhase() }), detail: `${fmt("intentBossPhaseDetail", { damage: state.enemyAttackDamage })} / +${garbage}`, color: "#f1d36b" };
   }
   if (garbage > 0) {
     return { icon, title: t("intentGarbageSurge"), detail: `${fmt("intentGarbageSurgeDetail", { damage: state.enemyAttackDamage, garbage })} / ${cancelText}`, color: "#c9d4da" };
   }
-  return { icon, title: t("intentStrike"), detail: fmt("intentStrikeDetail", { damage: state.enemyAttackDamage }), color: "#98f07e" };
+  return { icon, title: t("intentStrike"), detail: fmt("intentStrikeDetail", { damage: state.enemyAttackDamage }), color: "#ace4b4" };
 }
 
 function drawEnemyIntent(x, y, intent, w = 294) {
   const enemy = state.enemyType;
   const garbage = getEnemyAttackGarbagePreview(enemy);
-  const h = 92;
+  const trim = state.bossEncounter ? 10 : 0;
+  const h = 92 - trim;
   const danger = state.enemyCountdown <= 1;
   ctx.save();
   ctx.fillStyle = "rgba(7, 10, 16, 0.44)";
-  roundedRect(x, y, w, h, 8, true, false);
+  roundedRect(x, y, w, h, 3, true, false);
   ctx.strokeStyle = hexToRgba(intent.color, 0.36);
   ctx.lineWidth = 1.5;
-  roundedRect(x, y, w, h, 8, false, true);
+  roundedRect(x, y, w, h, 3, false, true);
   ctx.fillStyle = hexToRgba(intent.color, 0.22);
-  roundedRect(x + 12, y + 14, 34, 38, 7, true, false);
+  roundedRect(x + 12, y + 14 - trim / 2, 34, 38, 7, true, false);
   ctx.strokeStyle = hexToRgba(intent.color, 0.48);
-  roundedRect(x + 12, y + 14, 34, 38, 7, false, true);
+  roundedRect(x + 12, y + 14 - trim / 2, 34, 38, 7, false, true);
   ctx.font = canvasFont("900", 18, intent.icon || "!");
   ctx.fillStyle = intent.color;
   ctx.textAlign = "center";
-  ctx.fillText(intent.icon || "!", x + 29, y + 39);
+  ctx.fillText(intent.icon || "!", x + 29, y + 39 - trim / 2);
   ctx.textAlign = "left";
-  label(t("enemyIntent").toUpperCase(), x + 58, y + 25, 10, "rgba(238,244,252,0.48)");
-  fitLabel(intent.title, x + 58, y + 45, w - 74, 15, intent.color, 11, "900");
+  label(t("enemyIntent").toUpperCase(), x + 58, y + 25 - trim * .8, 10, "rgba(244,226,196,0.85)");
+  fitLabel(intent.title, x + 58, y + 45 - trim * .8, w - 74, 15, intent.color, 11, "900");
 
   const gap = 6;
   const pillW = (w - 24 - gap * 2) / 3;
-  const pillY = y + 60;
-  drawIntentPill(x + 12, pillY, pillW, `${t("intentAttackLabel")} ${state.enemyAttackDamage}`, "#ffb7bd", true);
+  const pillY = y + 60 - trim;
+  drawIntentPill(x + 12, pillY, pillW, `${t("intentAttackLabel")} ${currentIntent(state)?.damage ?? state.enemyAttackDamage}`, "#ffb7bd", true);
   drawIntentPill(x + 12 + pillW + gap, pillY, pillW, fmt("turnsLater", { count: state.enemyCountdown }), danger ? "#ff7782" : "#98f07e", danger);
   drawIntentPill(x + 12 + (pillW + gap) * 2, pillY, pillW, `${t("intentGarbageLabel")} +${garbage}`, garbage > 0 ? "#c9d4da" : "rgba(238,244,252,0.56)");
   ctx.restore();
@@ -134,9 +141,9 @@ function drawIntentPill(x, y, w, text, color, emphasis = false) {
   const accent = color.startsWith("#") ? color : "#dce8ee";
   ctx.save();
   ctx.fillStyle = hexToRgba(accent, emphasis ? 0.16 : 0.09);
-  roundedRect(x, y, w, 22, 6, true, false);
+  roundedRect(x, y, w, 22, 3, true, false);
   ctx.strokeStyle = hexToRgba(accent, emphasis ? 0.32 : 0.16);
-  roundedRect(x, y, w, 22, 6, false, true);
+  roundedRect(x, y, w, 22, 3, false, true);
   ctx.textBaseline = "middle";
   fitLabel(String(text), x + 8, y + 12, w - 16, 12, color, 9, "800");
   ctx.textBaseline = "alphabetic";

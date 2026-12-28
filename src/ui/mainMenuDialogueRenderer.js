@@ -76,8 +76,8 @@ export function getMainMenuDialogueLayout({
   const style = MAIN_MENU_DIALOGUE_STYLE[language === "en" ? "en" : "zh"];
   const width = style.width * uiScale;
   const height = width * (809 / 1944);
-  const x = clamp(menuX - width - 8 * uiScale, 88, menuX - width);
-  const y = clamp(hero.y - 322 * uiScale, 246 * uiScale, 310 * uiScale);
+  const x = Math.max(menuX + 351 * uiScale, hero.x - width - 69 * uiScale);
+  const y = hero.y - 232 * uiScale;
 
   return {
     x,

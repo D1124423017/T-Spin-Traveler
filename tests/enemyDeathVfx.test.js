@@ -17,10 +17,10 @@ const {
 } = await import("../src/render/enemyDeathVfx.js");
 
 describe("enemy death VFX", () => {
-  it("uses the full generated 16-frame death sheet within the transition budget", () => {
+  it("uses all 16 beats of the death animation within the transition budget", () => {
     expect(ENEMY_DEATH_ANIMATION.frames).toEqual(Array.from({ length: 16 }, (_, index) => index));
-    expect(ENEMY_DEATH_ANIMATION.columns).toBe(4);
-    expect(ENEMY_DEATH_ANIMATION.rows).toBe(4);
+    expect(ENEMY_DEATH_ANIMATION.columns).toBe(3);
+    expect(ENEMY_DEATH_ANIMATION.rows).toBe(3);
     expect(ENEMY_DEATH_ANIMATION.timing).toHaveLength(16);
     expect(getAnimationDuration(ENEMY_DEATH_ANIMATION)).toBe(1080);
     expect(ENEMY_DEATH_DURATION_MS).toBe(1080);

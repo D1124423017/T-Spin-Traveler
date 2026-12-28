@@ -1,6 +1,33 @@
+import { drawLandingFeedback, landingStamp } from "./landingFeedback.js";
+
 export function getTopBufferLayout(hiddenRows, tileSize, cols = 0) {
   const h = hiddenRows * tileSize;
   return { x: 0, y: -h, w: cols * tileSize, h, rowH: tileSize };
+}
+
+// A high stack needs the full spawn buffer. When the entire active piece is
+// above the field, show its orientation and column in the gap under the HUD.
+export function getEntryGuide(piece, hidden, tileSize) {
+  if (!piece || piece.y >= hidden) return [];
+  const cells = [];
+  for (let row = 0; row < piece.shape.length; row++) {
+    for (let col = 0; col < piece.shape[row].length; col++) {
+      if (!piece.shape[row][col]) continue;
+      if (piece.y + row >= hidden) return [];
+      cells.push({ col, row });
+    }
+  }
+  if (!cells.length) return [];
+  const left = Math.min(...cells.map(cell => cell.col));
+  const right = Math.max(...cells.map(cell => cell.col));
+  const top = cells[0].row, bottom = cells[cells.length - 1].row;
+  const size = Math.min(10, Math.floor(18 / (bottom - top + 1)));
+  const center = (piece.x + (left + right + 1) / 2) * tileSize;
+  return cells.map(({ col, row }) => ({
+    x: Math.round(center + (col - (left + right + 1) / 2) * size),
+    y: -2 - (bottom - row + 1) * size,
+    size,
+  }));
 }
 
 export function getGhostPiece(active, mode, collides) {
@@ -23,6 +50,7 @@ export function createBattleBoardRenderer({
   hiddenRows,
   tileSize,
   colors,
+  tiles,
   ultimateWall,
   ultimateDurationMs,
   uiLayout,
@@ -36,23 +64,23 @@ export function createBattleBoardRenderer({
   getUltimateTimerRatio,
   getUltimateCountdownSeconds,
   shouldShowUltimateCountdownWarning,
+  prefersReducedMotion = () => false,
+  now = () => performance.now(),
 }) {
+  const faces = new Map(Object.entries(colors || {}).map(([id, color]) => [color, tiles?.[id]]));
+  let landing;
+
+  function markLanding(piece, fromY, cleared) {
+    const cells = getVisiblePieceCells(piece, { cols, rows, hidden: hiddenRows });
+    landing = landingStamp(cells, fromY, cleared, colors[piece.type], now());
+  }
+
   function drawBoard() {
     ctx.save();
     ctx.translate(boardX, boardY);
-    const frame = ctx.createLinearGradient(-18, -18, cols * tileSize + 18, rows * tileSize + 18);
-    frame.addColorStop(0, "rgba(123, 238, 225, 0.22)");
-    frame.addColorStop(0.5, "rgba(24, 28, 42, 0.96)");
-    frame.addColorStop(1, "rgba(169, 126, 255, 0.18)");
-    ctx.fillStyle = frame;
-    roundedRect(-18, -18, cols * tileSize + 36, rows * tileSize + 36, 9, true, false);
-    ctx.fillStyle = "rgba(4, 7, 12, 0.9)";
-    roundedRect(-9, -9, cols * tileSize + 18, rows * tileSize + 18, 5, true, false);
-    ctx.strokeStyle = "rgba(223, 243, 255, 0.3)";
-    ctx.lineWidth = 1.5;
-    roundedRect(-9, -9, cols * tileSize + 18, rows * tileSize + 18, 5, false, true);
-
-    ctx.fillStyle = "rgba(229,235,244,0.045)";
+    ctx.fillStyle = "rgba(5,14,25,.79)";
+    ctx.fillRect(-3, -3, cols * tileSize + 6, rows * tileSize + 6);
+    ctx.fillStyle = "rgba(238,211,169,0.09)";
     for (let x = 0; x <= cols; x += 1) ctx.fillRect(x * tileSize, 0, 1, rows * tileSize);
     for (let y = 0; y <= rows; y += 1) ctx.fillRect(0, y * tileSize, cols * tileSize, 1);
     drawUltimateWellMask();
@@ -66,9 +94,19 @@ export function createBattleBoardRenderer({
       }
     }
 
+    if (landing) {
+      const stamp = now();
+      if (stamp - landing.time > 144 || state.mode !== "playing" || state.countdownMs) landing = null;
+      else drawLandingFeedback(ctx, landing, tileSize, stamp, prefersReducedMotion());
+    }
     const ghost = getGhostPiece(state.active, state.mode, collides);
     if (ghost) drawPiece(ghost, true);
     if (state.active) drawPiece(state.active, false);
+    if (state.mode === "playing" && state.active?.y < hiddenRows) {
+      for (const cell of getEntryGuide(state.active, hiddenRows, tileSize)) {
+        drawBlock(cell.x, cell.y, colors[state.active.type], false, cell.size);
+      }
+    }
 
     for (const flash of state.lineFlash) {
       const y = (flash.y - hiddenRows) * tileSize;
@@ -78,6 +116,9 @@ export function createBattleBoardRenderer({
       const flashX = state.ultimateActive ? well.start * tileSize : 0;
       const flashW = state.ultimateActive ? well.width * tileSize : cols * tileSize;
       ctx.fillRect(flashX, y, flashW, tileSize);
+      const strength = Math.min(1, flash.life / 190);
+      ctx.fillStyle = "rgba(255, 246, 197," + (.84 * strength ** 2) + ")";
+      ctx.fillRect(flashX, y + tileSize * .5 - 2 * strength, flashW, 4 * strength);
     }
     ctx.restore();
     drawUltimateTimerUi();
@@ -130,132 +171,57 @@ export function createBattleBoardRenderer({
   }
 
   function drawUltimateTimerUi() {
-    if (!state.ultimateActive) return;
-    ctx.save();
-    ctx.translate(boardX, boardY);
-    drawUltimateCountdownBar();
-    ctx.restore();
-    drawUltimateCountdownWarning();
-  }
-
-  function drawUltimateCountdownBar() {
-    if (!state.ultimateActive) return;
     const meter = uiLayout.ultimateMeter;
+    if (!state.ultimateActive || !meter?.w) return;
     const remaining = Math.max(0, state.ultimateTimer);
-    const ratio = getUltimateTimerRatio(
-      state.ultimateActive,
-      remaining,
-      state.ultimateTimerMax || ultimateDurationMs,
-    );
+    const ratio = getUltimateTimerRatio(true, remaining, state.ultimateTimerMax || ultimateDurationMs);
     const secondsText = `${getUltimateCountdownSeconds(remaining)}s`;
-    const danger = remaining <= 5000;
-    const barX = meter.x + 90;
-    const barY = meter.y + 8;
-    const barW = meter.w - 140;
-    const barH = 9;
-    const pulse = danger ? 0.7 + Math.sin(performance.now() * 0.018) * 0.3 : 1;
-
+    const warning = shouldShowUltimateCountdownWarning(true, remaining);
+    const accent = warning ? "#ff967b" : "#edcb88";
+    const barW = meter.w - 18;
     ctx.save();
-    ctx.fillStyle = "rgba(4, 7, 12, 0.72)";
-    roundedRect(meter.x, meter.y, meter.w, meter.h, 8, true, false);
-    ctx.strokeStyle = danger ? `rgba(255, 119, 130, ${0.45 * pulse})` : "rgba(255, 190, 95, 0.34)";
-    ctx.lineWidth = 1.5;
-    roundedRect(meter.x, meter.y, meter.w, meter.h, 8, false, true);
+    ctx.translate(boardX + meter.x, boardY + meter.y);
+    ctx.fillStyle = "rgba(8, 19, 32, 0.95)";
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = warning ? 1.8 + 0.5 * Math.cos(remaining * 0.012) : 1;
+    roundedRect(0, 0, meter.w, meter.h, 4, true, true);
 
-    ctx.font = canvasFont("900", 12, "4-WIDE", true);
-    ctx.textAlign = "left";
-    ctx.fillStyle = danger ? "#ff9aa2" : "#ffbe5f";
-    ctx.shadowColor = danger ? "#ff7782" : "#ffbe5f";
-    ctx.shadowBlur = danger ? 12 : 8;
-    ctx.fillText("4-WIDE", meter.x + 12, meter.y + 17);
-    ctx.shadowBlur = 0;
-
-    ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
-    roundedRect(barX, barY, barW, barH, 8, true, false);
-    const fillW = Math.max(0, barW * ratio);
-    if (fillW > 0) {
-      const gradient = ctx.createLinearGradient(barX, 0, barX + barW, 0);
-      gradient.addColorStop(0, danger ? "#ff7782" : "#d7c2ff");
-      gradient.addColorStop(0.58, danger ? "#ffbe5f" : "#ffbe5f");
-      gradient.addColorStop(1, "#8fe8dc");
-      ctx.fillStyle = gradient;
-      roundedRect(barX, barY, Math.max(4, fillW), barH, 8, true, false);
-      ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
-      ctx.fillRect(barX + 2, barY + 2, Math.max(0, fillW - 4), 1);
-    }
-
-    ctx.font = canvasFont("900", 13, secondsText, true);
-    ctx.textAlign = "right";
-    ctx.fillStyle = danger ? "#ffb7bd" : "#f5f1e6";
-    ctx.fillText(secondsText, meter.x + meter.w - 12, meter.y + 18);
-    ctx.restore();
-  }
-
-  function drawUltimateCountdownWarning() {
-    if (!shouldShowUltimateCountdownWarning(state.ultimateActive, state.ultimateTimer)) return;
-    const seconds = getUltimateCountdownSeconds(state.ultimateTimer);
-    const now = performance.now();
-    const urgent = seconds <= 1;
-    const pulse = 0.5 + Math.sin(now * (urgent ? 0.026 : 0.018)) * 0.5;
-    const cx = boardX + (cols * tileSize) / 2;
-    const cy = boardY + tileSize * 3.25;
-    const badgeW = urgent ? 112 : 96;
-    const badgeH = urgent ? 82 : 70;
-    const alpha = 0.78 + pulse * 0.18;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.translate(cx, cy);
-    ctx.shadowColor = urgent ? "rgba(255, 119, 130, 0.75)" : "rgba(255, 190, 95, 0.62)";
-    ctx.shadowBlur = urgent ? 26 : 20;
-    const gradient = ctx.createLinearGradient(0, -badgeH / 2, 0, badgeH / 2);
-    gradient.addColorStop(0, urgent ? "rgba(70, 10, 26, 0.78)" : "rgba(30, 20, 52, 0.72)");
-    gradient.addColorStop(0.55, "rgba(8, 12, 24, 0.82)");
-    gradient.addColorStop(1, "rgba(4, 8, 14, 0.72)");
-    ctx.fillStyle = gradient;
-    roundedRect(-badgeW / 2, -badgeH / 2, badgeW, badgeH, 16, true, false);
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = urgent
-      ? `rgba(255, 119, 130, ${0.52 + pulse * 0.28})`
-      : `rgba(255, 190, 95, ${0.48 + pulse * 0.22})`;
-    ctx.lineWidth = urgent ? 2.6 : 2;
-    roundedRect(-badgeW / 2, -badgeH / 2, badgeW, badgeH, 16, false, true);
-    ctx.strokeStyle = `rgba(126, 247, 255, ${0.16 + pulse * 0.18})`;
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(-badgeW / 2 + 18, -badgeH / 2 + 12);
-    ctx.lineTo(badgeW / 2 - 18, -badgeH / 2 + 12);
-    ctx.moveTo(-badgeW / 2 + 18, badgeH / 2 - 12);
-    ctx.lineTo(badgeW / 2 - 18, badgeH / 2 - 12);
-    ctx.stroke();
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = canvasFont("900", urgent ? 50 : 44, String(seconds), true);
-    ctx.fillStyle = urgent ? "#ffdde0" : "#fff0a6";
-    ctx.shadowColor = urgent ? "#ff7782" : "#ffbe5f";
-    ctx.shadowBlur = urgent ? 18 : 14;
-    ctx.fillText(String(seconds), 0, 3);
+    ctx.font = canvasFont("900", 11, "4-WIDE", true);
+    ctx.fillStyle = accent;
+    ctx.fillText("4-WIDE", meter.w / 2, 18, meter.w - 8);
+    ctx.font = canvasFont("900", warning ? 32 : 27, secondsText, true);
+    ctx.fillStyle = warning ? "#ffb297" : "#fff0ce";
+    ctx.fillText(secondsText, meter.w / 2, 46, meter.w - 8);
+
+    ctx.fillStyle = "#344351";
+    ctx.fillRect(9, 69, barW, 5);
+    ctx.fillStyle = warning ? accent : "#85e4d1";
+    ctx.fillRect(9, 69, barW * ratio, 5);
     ctx.restore();
   }
 
   function drawIncomingGarbageMeter() {
-    const x = boardX - 30;
+    if (!state.pendingGarbage) return;
+    const x = boardX - 46;
     const y = boardY;
     const maxRows = 10;
     ctx.save();
     label(
       `${t("incomingShort").toUpperCase()} ${state.pendingGarbage}`,
-      x - 10,
+      x - 20,
       y - 12,
       12,
-      state.pendingGarbage > 0 ? "#ffb7bd" : "rgba(238,244,252,0.38)",
+      "#ffd5b6",
     );
     ctx.fillStyle = "rgba(5, 8, 12, 0.55)";
-    roundedRect(x, y, 16, rows * tileSize, 6, true, false);
+    roundedRect(x, y + 128, 16, rows * tileSize - 128, 6, true, false);
     ctx.strokeStyle = "rgba(238,244,252,0.16)";
-    roundedRect(x, y, 16, rows * tileSize, 6, false, true);
+    roundedRect(x, y + 128, 16, rows * tileSize - 128, 6, false, true);
     const visible = Math.min(maxRows, state.pendingGarbage);
     for (let i = 0; i < visible; i += 1) {
-      const by = y + rows * tileSize - 8 - i * 18;
+      const by = y + rows * tileSize - 19 - i * 18;
       ctx.fillStyle = i < 3 ? "#c9d4da" : "#ff7782";
       roundedRect(x + 3, by, 10, 13, 3, true, false);
     }
@@ -279,7 +245,7 @@ export function createBattleBoardRenderer({
       drawBlock(
         cell.x * tileSize,
         cell.y * tileSize,
-        ghost ? "rgba(228,235,245,0.16)" : colors[piece.type],
+        colors[piece.type],
         ghost,
       );
     }
@@ -287,6 +253,23 @@ export function createBattleBoardRenderer({
 
   function drawBlock(x, y, color, ghost = false, size = tileSize) {
     ctx.save();
+    const face = ghost ? tiles?.ivory : faces.get(color);
+    if (face?.naturalWidth && face.complete) {
+      if (ghost) ctx.globalAlpha *= 0.32;
+      ctx.drawImage(face, x + 0.5, y + 0.5, size - 1, size - 1);
+      if (ghost) {
+        ctx.fillStyle = color;
+        ctx.globalAlpha = .19;
+        ctx.fillRect(x + 2, y + 2, size - 4, size - 4);
+        ctx.globalAlpha = .96;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.65;
+        roundedRect(x + 1.75, y + 1.75, size - 3.5, size - 3.5, 2, false, true);
+      }
+      ctx.restore();
+      return;
+    }
+    if (ghost) ctx.globalAlpha *= .4;
     ctx.fillStyle = color;
     roundedRect(x + 2, y + 2, size - 4, size - 4, 4, true, false);
     ctx.strokeStyle = ghost ? "rgba(232,240,255,0.32)" : "rgba(7,10,16,0.62)";
@@ -322,5 +305,6 @@ export function createBattleBoardRenderer({
   return {
     drawBlock,
     drawBoard,
+    markLanding,
   };
 }

@@ -17,6 +17,7 @@ export const MAIN_MENU_ACTIONS = Object.freeze([
     id: "equipment",
     labelKey: "mainMenuEquipment",
     descriptionKey: "mainMenuEquipmentDescription",
+    hintKey: "style.title",
     enabled: true,
   }),
   Object.freeze({
@@ -28,8 +29,8 @@ export const MAIN_MENU_ACTIONS = Object.freeze([
   }),
   Object.freeze({
     id: "guide",
-    labelKey: "moveGuide",
-    descriptionKey: "moveGuideSubtitle",
+    labelKey: "trialTitle",
+    descriptionKey: "trialMenuText",
     enabled: true,
   }),
   Object.freeze({

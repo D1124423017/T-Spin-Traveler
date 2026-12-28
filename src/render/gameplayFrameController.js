@@ -5,6 +5,7 @@ export function createGameplayFrameController({
   state,
   drawBattleBackground,
   drawGameplayFrame,
+  drawArrival,
   normalEnemyCyclesBeforeBoss,
   getNormalEnemyCount,
   drawImageCover,
@@ -33,6 +34,7 @@ export function createGameplayFrameController({
       width,
       height,
       wave: state.wave,
+      expedition: state.expedition,
       normalEnemyCount: getNormalEnemyCount(),
       normalEnemyCyclesBeforeBoss,
       drawImageCover,
@@ -47,6 +49,8 @@ export function createGameplayFrameController({
   }
 
   function draw() {
+    if (state.mode === "expedition") return;
+    if (state.mode === "playing" && drawArrival?.()) return;
     drawGameplayFrame({
       ctx,
       width,

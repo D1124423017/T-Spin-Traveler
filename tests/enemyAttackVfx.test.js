@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { REGION_ENEMIES } from "../src/data/expeditions.js";
 import { getAnimationDuration } from "../src/render/animationTiming.js";
 
 class MockMedia {
@@ -24,7 +25,8 @@ const {
 } = await import("../src/render/enemyAttackVfx.js");
 
 const NORMAL_ENEMY_IDS = ["blue_slime", "slime", "mushroom", "beetle", "vine"];
-const ALL_ATTACK_ENEMY_IDS = [...NORMAL_ENEMY_IDS, "king"];
+const REGION_IDS = Object.keys(REGION_ENEMIES);
+const ALL_ATTACK_ENEMY_IDS = [...NORMAL_ENEMY_IDS, "king", ...REGION_IDS];
 const BODY_TIMING_BY_ID = Object.freeze({
   blue_slime: { frameMs: 80, durationMs: 1280 },
   slime: { frameMs: 90, durationMs: 1440 },
@@ -32,6 +34,7 @@ const BODY_TIMING_BY_ID = Object.freeze({
   beetle: { frameMs: 90, durationMs: 1440 },
   vine: { frameMs: 90, durationMs: 1440 },
   king: { frameMs: 90, durationMs: 1440 },
+  ...Object.fromEntries(REGION_IDS.map(id => [id, { frameMs: 90, durationMs: 1440 }])),
 });
 
 describe("enemy attack VFX", () => {
@@ -47,13 +50,13 @@ describe("enemy attack VFX", () => {
     expect(SCARAB_ATTACK_DURATION_MS).toBe(1280);
     expect(ENEMY_ATTACK_FRAME_MS).toBe(90);
     expect(ENEMY_ATTACK_DURATION_MS).toBe(1440);
-    expect(Object.keys(ENEMY_ATTACK_BODY_ANIMATIONS)).toEqual(ALL_ATTACK_ENEMY_IDS);
+    expect(new Set(Object.keys(ENEMY_ATTACK_BODY_ANIMATIONS))).toEqual(new Set(ALL_ATTACK_ENEMY_IDS));
     for (const enemyId of ALL_ATTACK_ENEMY_IDS) {
       const config = ENEMY_ATTACK_BODY_ANIMATIONS[enemyId];
       const expected = BODY_TIMING_BY_ID[enemyId];
       expect(config.frames).toHaveLength(16);
-      expect(config.columns).toBe(4);
-      expect(config.rows).toBe(4);
+      expect(config.columns).toBe(3);
+      expect(config.rows).toBe(3);
       expect(config.noKeying).toBe(true);
       expect(config.frameMs).toBe(expected.frameMs);
       expect(config.timing).toEqual(Array(16).fill(expected.frameMs));
@@ -71,7 +74,9 @@ describe("enemy attack VFX", () => {
     expect(priestProjectile.frameMs).toBe(ENEMY_EFFECT_FRAME_MS);
     expect(priestProjectile.timing).toEqual(Array(16).fill(60));
     expect(getAnimationDuration(priestProjectile)).toBe(ENEMY_EFFECT_DURATION_MS);
-    for (const enemyId of NORMAL_ENEMY_IDS.filter((id) => id !== "mushroom")) {
+    expect(resolveEnemyAttackVfx("blue_slime").projectile.durationMs).toBe(360);
+    expect(resolveEnemyAttackVfx("blue_slime").projectile.image).not.toBe(priestProjectile.image);
+    for (const enemyId of ["slime", "vine", "beetle"]) {
       expect(resolveEnemyAttackVfx(enemyId).projectile).toBeNull();
     }
   });
@@ -103,7 +108,7 @@ describe("enemy attack VFX", () => {
     }
   });
 
-  it("uses one shared three-layer Pharaoh attack with phase-only presentation tuning", () => {
+  it("changes the Pharaoh body in phase three while preserving the projectile and impact clock", () => {
     const phases = [1, 2, 3, 4].map((phase) => resolveEnemyAttackVfx("king", phase));
     const first = phases[0];
 
@@ -127,10 +132,12 @@ describe("enemy attack VFX", () => {
     expect(first.totalDurationMs).toBe(ENEMY_ATTACK_DURATION_MS);
 
     for (const attack of phases.slice(1)) {
-      expect(attack.bodyConfig.image).toBe(first.bodyConfig.image);
+      expect(attack.bodyConfig.image).toBe(attack.phase < 3 ? first.bodyConfig.image : phases[2].bodyConfig.image);
+      expect(attack.bodyConfig.form).toBe(attack.phase < 3 ? undefined : "solarFalcon");
       expect(attack.projectile.image).toBe(first.projectile.image);
       expect(attack.impact.image).toBe(first.impact.image);
     }
+    expect(phases[2].bodyConfig.image).not.toBe(first.bodyConfig.image);
     expect(phases.map((attack) => attack.bodyConfig.renderScale)).toEqual([1, 1.04, 1.08, 1.12]);
     expect(phases.map((attack) => attack.intensity)).toEqual([1.18, 1.34, 1.52, 1.72]);
     expect(phases.map((attack) => attack.shake)).toEqual([10, 12, 14, 16]);

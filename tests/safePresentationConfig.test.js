@@ -44,7 +44,7 @@ describe("battle presentation config", () => {
       damage: { x: 834, y: 246 },
     });
     expect(config.characterBaselines.player).toMatchObject({
-      groundY: 484,
+      groundY: 435,
       centerOffsetX: -6,
       localY: 120,
       scale: 0.88,

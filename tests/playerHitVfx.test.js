@@ -19,7 +19,7 @@ const {
 } = await import("../src/render/playerHitVfx.js");
 
 describe("player hit VFX", () => {
-  it("plays all 16 hit frames at 60ms for a 960ms presentation window", () => {
+  it("plays all 16 hit beats at 60ms for a 960ms presentation window", () => {
     expect(HERO_HIT_FRAME_MS).toBe(60);
     expect(HERO_HIT_DURATION_MS).toBe(960);
     expect(PLAYER_HIT_ANIMATION.frameMs).toBe(HERO_HIT_FRAME_MS);
@@ -29,10 +29,10 @@ describe("player hit VFX", () => {
     expect(getAnimationFrameInfo(PLAYER_HIT_ANIMATION, HERO_HIT_DURATION_MS - 1).frameIndex).toBe(15);
   });
 
-  it("uses a fixed 4 x 4 bottom-center render box", () => {
+  it("uses a fixed 3 x 3 bottom-center render box", () => {
     expect(PLAYER_HIT_ANIMATION.frames).toHaveLength(16);
-    expect(PLAYER_HIT_ANIMATION.columns).toBe(4);
-    expect(PLAYER_HIT_ANIMATION.rows).toBe(4);
+    expect(PLAYER_HIT_ANIMATION.columns).toBe(3);
+    expect(PLAYER_HIT_ANIMATION.rows).toBe(3);
     expect(PLAYER_HIT_ANIMATION.draw.x + PLAYER_HIT_ANIMATION.draw.w / 2).toBe(0);
     expect(PLAYER_HIT_ANIMATION.bottomOffset).toBeGreaterThan(0);
     expect(PLAYER_HIT_ANIMATION.noKeying).toBe(true);

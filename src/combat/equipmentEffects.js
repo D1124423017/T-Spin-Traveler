@@ -1,5 +1,6 @@
 import { getEquippedEquipment } from "../core/equipmentProgress.js";
 import { getEquipmentStatBonuses } from "../core/equipmentStats.js";
+import { getEquipmentStyleLoadout } from "../core/equipmentStyles.js";
 
 export function createEquipmentCombatState({ wave = 1 } = {}) {
   return {
@@ -175,17 +176,82 @@ export function resolveEquipmentAttack({
     }
   }
 
+  const style = resolveEquipmentStyleAttack({
+    progress,
+    combatState: state,
+    lines,
+    combo: safeCount(context.combo),
+    spinType: context.spinType,
+    upgrades: context.upgrades,
+  });
+  if (style) nextState.style = style.state;
+  if (style?.trigger) {
+    effectDamageBonus += style.trigger.damageBonus;
+    guardBonus += style.trigger.guardBonus;
+    enemyDelay += style.trigger.enemyDelay;
+  }
+
   const attackStatBonus = isLineAttack
     ? getEquipmentStatBonuses(progress).attackBonus
     : 0;
   return {
     combatState: nextState,
+    ...(style?.trigger ? { styleTrigger: style.trigger } : {}),
     attackStatBonus,
     effectDamageBonus,
     damageBonus: attackStatBonus + effectDamageBonus,
     guardBonus,
     enemyDelay,
   };
+}
+
+function resolveEquipmentStyleAttack({ progress, combatState, lines, combo, spinType, upgrades }) {
+  if (!lines) return null;
+  const loadout = getEquipmentStyleLoadout(progress, combatState, upgrades);
+  if (!loadout) return null;
+  const { style, linked, cap, stars, damage, guard } = loadout;
+  const state = { ...loadout.state };
+  let damageBonus = 0;
+  let guardBonus = 0;
+  let enemyDelay = 0;
+
+  switch (style.id) {
+    case "star": {
+      if (lines === 4 || ["full", "mini", "all-mini"].includes(spinType)) {
+        damageBonus = stars * damage;
+        state.stars = 0;
+      } else if (lines === 1) {
+        state.stars = Math.min(stars + 1, cap);
+      }
+      break;
+    }
+    case "tide":
+      if (combo > 0 && combo % 2 === 0) {
+        damageBonus = damage;
+        guardBonus = guard;
+        if (linked && !state.delayUsed) {
+          enemyDelay = style.values.delay;
+          state.delayUsed = true;
+        }
+      }
+      break;
+    case "ward":
+      if (!state.guardGranted) {
+        guardBonus = guard;
+        state.guardGranted = true;
+      }
+      if (state.counterReady) {
+        damageBonus = damage;
+        if (linked) guardBonus += style.values.restore;
+        state.counterReady = false;
+      }
+      break;
+  }
+
+  const trigger = damageBonus || guardBonus || enemyDelay
+    ? { nameKey: style.nameKey, color: style.color, damageBonus, guardBonus, enemyDelay }
+    : null;
+  return { state, trigger };
 }
 
 export function resolveEquipmentGuardImpact({
@@ -203,6 +269,9 @@ export function resolveEquipmentGuardImpact({
   const safeBlocked = Math.min(safeCurrentGuard, safeCount(blocked));
   const safeIncomingDamage = safeCount(incomingDamage);
   const nextState = { ...state };
+  if (safeBlocked > 0 && progress?.styleId === "ward") {
+    nextState.style = { ...state.style, id: "ward", counterReady: true };
+  }
   let guardAfter = Math.max(0, safeCurrentGuard - safeBlocked);
   let retainedGuard = 0;
   let restoredGuard = 0;
@@ -341,6 +410,7 @@ function normalizeCombatState(combatState, wave) {
   }
   return {
     wave: currentWave,
+    ...(combatState?.style ? { style: combatState.style } : {}),
     firstTspinUsed: Boolean(combatState?.firstTspinUsed),
     firstMultiLineGuardUsed: Boolean(combatState?.firstMultiLineGuardUsed),
     firstTspinGuardUsed: Boolean(combatState?.firstTspinGuardUsed),

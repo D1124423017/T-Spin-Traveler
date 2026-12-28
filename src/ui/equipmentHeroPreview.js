@@ -1,3 +1,5 @@
+import { paintedFrame } from "../render/illustratedFrames.js";
+
 const GRID_COLUMNS = 4;
 const GRID_ROWS = 4;
 const FRAME_COUNT = GRID_COLUMNS * GRID_ROWS;
@@ -83,6 +85,8 @@ export function getEquipmentHeroFrameIndex(
 }
 
 export function getEquipmentHeroFrameSource(image, frameIndex) {
+  const pose = paintedFrame(image, frameIndex);
+  if (pose) return pose;
   const frameWidth = Math.max(1, (image?.naturalWidth || 2048) / GRID_COLUMNS);
   const frameHeight = Math.max(1, (image?.naturalHeight || 3072) / GRID_ROWS);
   const safeIndex = Math.max(0, Math.floor(Number(frameIndex) || 0)) % FRAME_COUNT;
@@ -217,11 +221,18 @@ export function createEquipmentHeroPreviewRenderer({
     const time = Math.max(0, Number(now()) || 0);
     const motionReduced = Boolean(reducedMotion());
     const heroRect = getEquipmentHeroDrawRect(imageRect);
+    if (paintedFrame(idleSheet, 0)) {
+      const side = Math.min(imageRect.h, stageRect.w * 1.14);
+      heroRect.x += (heroRect.w - side) / 2;
+      heroRect.y += heroRect.h - side;
+      heroRect.w = side;
+      heroRect.h = side;
+    }
     drawRiftAura(stageRect, time, motionReduced);
     drawRiftPlatform(stageRect, time, motionReduced);
 
     ctx.save();
-    ctx.shadowColor = "rgba(155, 105, 255, 0.58)";
+    ctx.shadowColor = "rgba(232, 168, 80, 0.58)";
     ctx.shadowBlur = motionReduced ? 18 : 22 + Math.sin(time / 520) * 4;
     const playback = idlePlayback.get(time, {
       reducedMotion: motionReduced,

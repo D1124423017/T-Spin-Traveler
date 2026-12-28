@@ -58,24 +58,24 @@ describe("main menu model and layout", () => {
   it("creates stable 1280 x 720 anchors and hit areas", () => {
     const layout = createMainMenuLayout();
 
-    expect(layout.hero).toEqual({ x: 310, y: 590, scale: 0.82 });
+    expect(layout.hero).toEqual({ x: 1000, y: 436, scale: 0.65 });
     expect(getMainMenuButtonRects(layout).start).toEqual({
-      x: 748,
-      y: 104,
-      w: 492,
-      h: 80,
+      x: 38,
+      y: 199,
+      w: 344,
+      h: 64,
     });
     expect(getMainMenuButtonRectList(layout).at(-1)).toEqual({
       id: "settings",
-      rect: { x: 748, y: 529, w: 492, h: 80 },
+      rect: { x: 38, y: 519, w: 344, h: 64 },
     });
     expect(getMainMenuButtonRects(layout, {
-      groupOffsetX: -60,
+      groupOffsetX: 60,
     }).equipment).toEqual({
-      x: 688,
-      y: 274,
-      w: 492,
-      h: 80,
+      x: 98,
+      y: 327,
+      w: 344,
+      h: 64,
     });
   });
 
@@ -85,8 +85,8 @@ describe("main menu model and layout", () => {
     const idle = getMainMenuVisualButtonRect(layout, "equipment", 0);
     const focus = getMainMenuVisualButtonRect(layout, "equipment", 1);
 
-    expect(idle).toMatchObject({ w: 326, h: 54 });
-    expect(focus).toMatchObject({ w: 400, h: 92, rotation: 0 });
+    expect(idle).toMatchObject({ w: 316, h: 52 });
+    expect(focus).toMatchObject({ w: 339, h: 61, rotation: 0 });
     expect(idle.rotation).not.toBe(0);
     expect(getMainMenuButtonRects(layout).equipment).toEqual(lane);
     expect(focus.w).toBeGreaterThan(idle.w);
@@ -113,7 +113,7 @@ describe("main menu model and layout", () => {
     const start = getMainMenuVisualButtonRect(layout, "start", 0);
     const settings = getMainMenuVisualButtonRect(layout, "settings", 0);
 
-    expect(start.x + start.w / 2).toBeGreaterThan(settings.x + settings.w / 2);
+    expect(start.x + start.w / 2).toBe(settings.x + settings.w / 2);
     expect(start.y + start.h / 2).toBeLessThan(settings.y + settings.h / 2);
     expect(getMainMenuButtonRects(layout).start.x).toBe(
       getMainMenuButtonRects(layout).settings.x,
@@ -178,7 +178,7 @@ describe("main menu model and layout", () => {
     expect(menuSource).toContain("function drawFooter");
   });
 
-  it("keeps React menu plaques free of moving sweep bars while preserving glow states", () => {
+  it("keeps React menu plaques free of moving sweep bars with one shared focus and hit layout", () => {
     const root = process.cwd();
     const menuCss = fs.readFileSync(path.join(root, "src/react/styles/mainMenuOverlay.css"), "utf8");
 
@@ -188,14 +188,12 @@ describe("main menu model and layout", () => {
     expect(menuCss).not.toContain(".tst-main-menu-button-inner::after");
     expect(menuCss).not.toContain("radial-gradient(ellipse at 16% 50%, rgba(126, 247, 255, 0.32)");
     expect(menuCss).toContain(".tst-main-menu-button-core");
-    expect(menuCss).toContain("rgba(3, 5, 12, 0.78)");
-    expect(menuCss).toContain(".tst-main-menu-button.is-selected .tst-main-menu-button-glow {\n  opacity: 0.58;");
-    expect(menuCss).toContain(".tst-main-menu-button-frame-glow");
-    expect(menuCss).toContain(".tst-main-menu-button.is-selected .tst-main-menu-button-frame-glow");
-    expect(menuCss).toContain(".tst-main-menu-button:hover .tst-main-menu-button-glow");
-    expect(menuCss).toContain(".tst-main-menu-button.is-selected::before");
-    expect(menuCss).toContain("@keyframes tst-main-menu-button-edge-pulse");
-    expect(menuCss).toContain("@keyframes tst-main-menu-button-gem-pulse");
+    expect(menuCss).toContain(".tst-main-menu-button.is-selected .tst-main-menu-button-frame");
+    expect(menuCss).toContain(".tst-main-menu-button:focus-visible");
+    expect(menuCss).toContain("pointer-events: auto");
+    const button = fs.readFileSync(path.join(root, "src/react/components/MainMenuButton.js"), "utf8");
+    expect(button).toContain("createMainMenuLayout()");
+    expect(button).toContain("layout.interactionRects[actionId]");
   });
 
   it("uses global rift click sparks without wrapping React menu buttons", () => {
@@ -225,33 +223,16 @@ describe("main menu model and layout", () => {
     expect(hostSource).toContain("tst-react-global-rift-click-spark-layer");
   });
 
-  it("adds a non-interactive React ambient layer with reduced-motion support", () => {
+  it("uses the painted scene and honors reduced motion on the new layer", () => {
     const root = process.cwd();
-    const overlaySource = fs.readFileSync(path.join(root, "src/react/components/MainMenuOverlay.js"), "utf8");
-    const ambientSource = fs.readFileSync(
-      path.join(root, "src/react/components/MainMenuAmbientOverlay.js"),
-      "utf8",
-    );
-    const ambientCss = fs.readFileSync(
-      path.join(root, "src/react/styles/mainMenuAmbientOverlay.css"),
-      "utf8",
-    );
-
-    expect(overlaySource).toContain("MainMenuAmbientOverlay");
-    expect(ambientSource).toContain("data-tst-main-menu-ambient");
-    expect(ambientSource).toContain("data-tst-ambient-particle-count");
-    expect(ambientSource).toContain("tst-main-menu-aurora-rift");
-    expect(ambientSource).toContain("tst-main-menu-ambient-rift");
-    expect(ambientSource).toContain("tst-main-menu-noa-mist");
-    expect(ambientSource).toContain("tst-main-menu-dust-particle");
-    expect(ambientCss).toContain("pointer-events: none");
-    expect(ambientCss).toContain("@keyframes tst-main-menu-aurora-breathe");
-    expect(ambientCss).toContain(".tst-main-menu-aurora-rift-stream");
-    expect(ambientCss).toContain("@media (prefers-reduced-motion: reduce)");
-    expect(MAIN_MENU_AMBIENT_PARTICLE_COUNT).toBeGreaterThanOrEqual(24);
-    expect(MAIN_MENU_AMBIENT_PARTICLE_COUNT).toBeLessThanOrEqual(
-      MAIN_MENU_AMBIENT_PARTICLE_LIMIT,
-    );
+    const overlay = fs.readFileSync(path.join(root, "src/react/components/MainMenuOverlay.js"), "utf8");
+    const css = fs.readFileSync(path.join(root, "src/react/styles/mainMenuOverlay.css"), "utf8");
+    const scene = fs.readFileSync(path.join(root, "src/render/mainMenuSceneRenderer.js"), "utf8");
+    expect(overlay).not.toContain("MainMenuAmbientOverlay");
+    expect(overlay).toContain("alt: snapshot.title");
+    expect(css).toContain("@media (prefers-reduced-motion: reduce)");
+    expect(scene).toContain("reducedMotion ? 0 : pointerX");
+    expect(scene).toContain("reducedMotion ? 0 : pointerY");
   });
 });
 
@@ -334,7 +315,8 @@ describe("main menu NOA dialogue presentation", () => {
       uiScale: mainMenuLayout.scale,
     });
 
-    expect(layout.x + layout.w).toBeLessThanOrEqual(mainMenuLayout.menu.x);
+    expect(layout.x).toBeGreaterThanOrEqual(mainMenuLayout.menu.x + mainMenuLayout.menu.w);
+    expect(layout.x + layout.w).toBeLessThan(mainMenuLayout.hero.x);
     expect(layout.y).toBeLessThan(mainMenuLayout.hero.y - 200 * mainMenuLayout.hero.scale);
     expect(layout.textWidth).toBeGreaterThan(280);
   });
@@ -369,8 +351,8 @@ describe("main menu NOA idle variants", () => {
     ]) {
       expect(configBlock).toContain(`id: "${id}"`);
     }
-    expect(configBlock.match(/columns: 4/g)).toHaveLength(4);
-    expect(configBlock.match(/rows: 4/g)).toHaveLength(4);
+    expect(configBlock.match(/columns: 3/g)).toHaveLength(4);
+    expect(configBlock.match(/rows: 3/g)).toHaveLength(4);
     expect(gameSource).toContain("Object.keys(MENU_HERO_SPECIAL_ANIMATIONS)");
     expect(gameSource).toContain(
       "MENU_HERO_SPECIAL_ANIMATIONS[kind] || MENU_HERO_SPECIAL_ANIMATIONS.cube",
@@ -393,8 +375,8 @@ describe("main menu NOA idle variants", () => {
       gameSource.indexOf("let mainMenuHitMotion"),
     );
 
-    expect(configBlock.match(/draw: \{ x: -166, y: -382, w: 332, h: 498 \}/g))
-      .toHaveLength(2);
+    expect(configBlock.match(/draw: \{ x: -155, y: -194, w: 310, h: 310 \}/g))
+      .toHaveLength(4);
     expect(gameSource).toContain(
       "alignDrawBoxToBaseline(config.draw, CHARACTER_BASELINES.menu.localY)",
     );
